@@ -35,6 +35,7 @@ py:     db 0
 pfx:    db 0
 pfy:    db 0
 pdir:   db 0
+aim_ext: db 0          ; 1 = la direccion la fija el host (raton/pantalla), no las teclas
 php:    db 100
 parm:   db 100
 phelm:  db 1

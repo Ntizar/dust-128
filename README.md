@@ -15,7 +15,9 @@ aprendiendo (suben de nivel cada vez que te matan o se les mata).
 en la memoria del Spectrum emulada por `docs/z80.mjs`, pinta el bitmap + atributos en un `<canvas>`
 256×192 y corre a 3,5 MHz emulados con `requestAnimationFrame`. Los botones táctiles y el teclado
 escriben en la misma matriz de teclas (`m.keys(fila)`): cruz = Q A O P, FUEGO = ESPACIO, E = plantar,
-AK/DGL = 1/2, HUMO/FLASH/FRAG = 3/4/5. Layout adaptable: en vertical pantalla arriba y mandos abajo;
+AK/DGL = 1/2, HUMO/FLASH/FRAG = 3/4/5. En PC: **WASD** mueve, el **ratón apunta** (la dirección de
+mira se escribe en `pdir` con `aim_ext=1`, así moverse no cambia la puntería) y el **clic izquierdo
+dispara**. En móvil se apunta arrastrando el dedo por la pantalla y se dispara con FUEGO. Layout adaptable: en vertical pantalla arriba y mandos abajo;
 en horizontal pantalla a la izquierda y mandos a la derecha. GitHub Pages sirve la carpeta `/docs`.
 
 ## Arrancar en un Spectrum de verdad
@@ -34,8 +36,9 @@ código en 0x8000 (23.9 KB, datos en 0xC000).
 
 | Tecla | Acción |
 |---|---|
-| **Q / A / O / P** | mover (arriba / abajo / izquierda / derecha, con diagonales) |
-| **SPACE** | disparar |
+| **W A S D** o flechas (en Spectrum: **Q / A / O / P**) | mover (con diagonales) |
+| **ratón** | apuntar (o arrastrar el dedo en pantalla) |
+| **clic / SPACE** | disparar |
 | **1 / 2** | AK-47 / Desert Eagle |
 | **3 / 4 / 5** | granada de humo / flash / fragmentación |
 | **E** (mantener) | plantar la bomba en la zona A (32 ticks) |

@@ -2,6 +2,7 @@
 """build.py — ensambla DUST 128 y produce bin + tap"""
 import pathlib
 import sys
+from pathlib import Path
 
 ROOT = pathlib.Path(__file__).parent
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -108,6 +109,14 @@ def main():
     print(f'bin: {len(img)}  tap: {len(tap)}')
     import json
     (build / 'sym.json').write_text(json.dumps({k: v for k, v in sym.items()}))
+    # copia para la web (GitHub Pages): imagen en base64 y direcciones que usa la pagina
+    import base64
+    web = Path(__file__).resolve().parent / 'docs'
+    if web.is_dir():
+        (web / 'img.js').write_text('window.IMG="' + base64.b64encode(bytes(img)).decode() + '";\n')
+        clave = ['px', 'py', 'pdir', 'aim_ext', 'gstate', 'fase', 'kills', 'php', 'pweap', 'pak']
+        (web / 'sym.js').write_text('window.SYM=' + json.dumps({k: sym[k] for k in clave}) + ';\n')
+        print('web: docs/img.js y docs/sym.js actualizados')
     (build / 'syms.txt').write_text('\n'.join(f'{k} = {v}' for k, v in sorted(sym.items(), key=lambda kv: kv[1])))
 
 

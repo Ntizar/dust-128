@@ -121,9 +121,13 @@ upd_player:
         ld a,(hl)
         cp 0xFF
         jr z,up_nomove
-        ld (pdir),a
         ld b,a
-        ld hl,px
+        ld a,(aim_ext)
+        or a
+        jr nz,up_aim
+        ld a,b
+        ld (pdir),a            ; sin puntero: mira hacia donde camina
+up_aim: ld hl,px
         ld c,2
         call emove
 up_nomove:

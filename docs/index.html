@@ -24,7 +24,7 @@
     padding:6px 10px; font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
   #wrap { background:#000; border:1px solid var(--line); border-radius:10px; overflow:hidden; line-height:0;
     display:flex; justify-content:center; }
-  canvas { display:block; width: min(100%, calc(46vh * 4 / 3)); width: min(100%, calc(46dvh * 4 / 3));
+  canvas { cursor: crosshair; display:block; width: min(100%, calc(46vh * 4 / 3)); width: min(100%, calc(46dvh * 4 / 3));
     height:auto; aspect-ratio: 4 / 3; image-rendering: pixelated; image-rendering: crisp-edges; background:#000; }
   #ctrl { display:flex; flex-direction:column; gap:8px; }
   #pad { display:flex; gap:10px; align-items:stretch; }
@@ -95,10 +95,11 @@
     <button class="key" data-k="4">FLASH</button>
     <button class="key" data-k="5">FRAG</button>
   </div>
-  <p>Teclado: Q A O P mover · ESPACIO disparar · E plantar · 1/2 arma · 3/4/5 granada</p>
+  <p>WASD / flechas mover · ratón apuntar · clic disparar · E plantar · 1/2 arma · 3/4/5 granada</p>
   </div>
 </div>
 <script src="img.js"></script>
+<script src="sym.js"></script>
 <script type="module">
 import { M } from './z80.mjs';
 
@@ -160,6 +161,7 @@ let last = performance.now(), budget = 0, ticks = 0, frames = 0;
 function loop(now) {
   const dt = Math.min(80, now - last); last = now;
   budget += dt / 1000 * 3500000;
+  applyAim();
   const t0 = m.t;
   const limit = t0 + 500000;              // tope de recuperacion por frame
   while (m.t < t0 + budget && m.t < limit) m.step();
@@ -171,8 +173,36 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-// --- teclado
-const keyMap = { q:'Q', a:'A', o:'O', p:'P', ' ':'SPACE', e:'E', '1':'1', '2':'2', '3':'3', '4':'4', '5':'5', Enter:'ENTER' };
+// --- apuntar y disparar con el raton (o arrastrando el dedo sobre la pantalla)
+const S = window.SYM;
+let aimOn = false, aimX = 128, aimY = 96;
+function gameCoords(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * 256, (e.clientY - r.top) / r.height * 192];
+}
+function setAim(e) { [aimX, aimY] = gameCoords(e); aimOn = true; }
+function applyAim() {
+  if (!aimOn) return;
+  const a = Math.atan2(aimY - m.rd(S.py), aimX - m.rd(S.px));
+  m.wr(S.aim_ext, 1);
+  m.wr(S.pdir, Math.round(a / (Math.PI / 8)) & 15);
+}
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' || e.buttons) setAim(e);
+});
+cv.addEventListener('pointerdown', e => {
+  setAim(e);
+  try { cv.setPointerCapture?.(e.pointerId); } catch {}
+  if (e.pointerType === 'mouse' && e.button === 0) held.add('SPACE');
+});
+cv.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) held.delete('SPACE'); });
+cv.addEventListener('pointercancel', () => held.delete('SPACE'));
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+// --- teclado: WASD (o flechas) mover, espacio disparar
+const keyMap = { w:'Q', q:'Q', ArrowUp:'Q', s:'A', ArrowDown:'A', a:'O', ArrowLeft:'O',
+                 o:'O', d:'P', ArrowRight:'P', p:'P', ' ':'SPACE', e:'E',
+                 '1':'1', '2':'2', '3':'3', '4':'4', '5':'5', Enter:'ENTER' };
 addEventListener('keydown', e => {
   const k = keyMap[e.key] || (e.key.length === 1 ? keyMap[e.key.toLowerCase()] : null);
   if (k) { held.add(k); e.preventDefault(); }
@@ -203,7 +233,7 @@ document.getElementById('fs').addEventListener('click', () => {
 });
 
 // diagnostico para pruebas
-window.__dust = { m, held, draw };
+window.__dust = { m, held, draw, applyAim };
 </script>
 </body>
 </html>
