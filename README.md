@@ -14,6 +14,14 @@ que asoman** por pasillos, esquinas y la zona A. 60 segundos por ronda: cuerpo 1
 - Si un policía aparece fuera de tu vista, un **triángulo rojo** en el borde indica hacia dónde girar.
 - Sonido sintetizado con WebAudio (disparo, impacto, headshot, recarga). Sin dependencias, sin
   assets externos: la página se basta sola.
+- **No desaparecen rápido**: cada policía aguanta 6,2 s al principio y 4,2 s al final de la ronda,
+  con 2 → 4 a la vez en pantalla. Los tres tipos: normal (100 / 150 de cabeza), **móvil** (se
+  desliza de lado) y **dorado** (250 / 400 y sonido propio).
+- **COMBO**: cada acierto seguido sube el multiplicador (x1,1 → x2,0); se pierde si dejas escapar a
+  uno o pasas 6 s sin acertar. Números flotantes «+150 / HEADSHOT», partículas, fogonazo y sacudida
+  de pantalla al acertar.
+- **Progresión guardada** en `localStorage`: XP total, nivel (umbral `800·(n-1)²`), barra de nivel y
+  récord. Los niveles se anuncian en pantalla durante la partida.
 - Controles: **arrastra** (o mueve el ratón) para girar, **FUEGO** para disparar (en PC, clic con
   pointer lock; también SPACE), **RECARGAR** / R (cargador de 30, recarga automática al vaciarse).
 
