@@ -76,8 +76,12 @@
   <div id="hud">
     <span>PUNTOS <b id="h-puntos">0</b></span>
     <span id="w-tiempo">TIEMPO <b id="h-tiempo">60</b></span>
-    <span id="w-combo" class="combo">COMBO <b id="h-combo">x1</b></span>
+    <span id="w-combo" class="combo">COMBO <b id="h-combo">x1.0</b></span>
+    <span>MUERTOS <b id="h-muertos">0</b></span>
+    <span>VIVOS <b id="h-vivos">0</b></span>
     <span>BALAS <b id="h-balas">30</b></span>
+    <span id="w-premio">PREMIO <b id="h-premio">0/5</b></span>
+    <span id="w-pu"></span>
   </div>
 
   <div id="ctrl">
@@ -237,6 +241,26 @@ function buildSprc(pal) {
 }
 const SPRC = buildSprc(PAL), SPRC_GOLD = buildSprc(PAL_GOLD);
 
+// estrella dorada (premio): 14 x 13
+const STAR = [
+  ".......YY.......",
+  "......YYYY......",
+  "..Y...YYYY...Y..",
+  "...YYYYYYYYYY...",
+  "....YYYYYYYY....",
+  ".YYYYYYYYYYYYYY.",
+  "..YYYYYYYYYYYY..",
+  "...YYYYYYYYYY...",
+  "...YYYYYYYYYY...",
+  "..YYYYYYYYYYYY..",
+  ".YYYYYY..YYYYYY.",
+  ".YYYY......YYYY.",
+  "................",
+];
+const STARW = 16, STARH = 13;
+const SPRC_STAR = buildSprc({ Y: [255, 214, 64] });
+const SPRC_STAR2 = buildSprc({ Y: [255, 255, 210] });
+
 // ============================================================ camara / jugador
 const PX = 21.5, PY = 10.5;
 let ang = 0;
@@ -282,11 +306,44 @@ const G = {
   mode: 'menu', score: 0, shots: 0, hits: 0, heads: 0, escapes: 0,
   time: 60, targets: [], nextAt: 0, lastShot: 0, flashUntil: 0, hitMarkUntil: 0,
   ammo: 30, reloadUntil: 0, holding: false, kickUntil: 0,
-  combo: 0, bestCombo: 0, lastHitAt: 0,
+  combo: 0, bestCombo: 0, lastHitAt: 0, kills: 0, prizes: 0,
+  rapidUntil: 0, doubleUntil: 0,
   pops: [], parts: [], shake: 0, levelAtStart: 1,
   best: +(localStorage.getItem('dust128.best') || 0),
   xpTotal: +(localStorage.getItem('dust128.xp') || 0),
 };
+
+function sprGeom(t, depth, HOR2) {
+  const isPrize = t.type === 'prize';
+  const sw = isPrize ? STARW : SPRW, sh = isPrize ? STARH : SPRH;
+  const h = ((isPrize ? 0.55 : 0.90) * PROJ) / depth;
+  const w = h * (sw / sh);
+  const ybot = HOR2 + (0.5 - t.z) * PROJ / depth;
+  return { h, w, top: ybot - h, ybot, sw, sh };
+}
+// caja de madera bajo el policia subido a una
+function drawCrate(depth, sx, zTop, HOR2) {
+  if (zTop <= 0.02) return;
+  const wpx = 100 / depth;
+  const yTop = HOR2 + (0.5 - zTop) * PROJ / depth;
+  const yBot = HOR2 + 0.5 * PROJ / depth;
+  const x0 = Math.max(0, Math.floor(sx - wpx / 2)), x1 = Math.min(W - 1, Math.ceil(sx + wpx / 2));
+  const y0 = Math.max(0, Math.floor(yTop)), y1 = Math.min(H - 1, Math.floor(yBot));
+  const sh = 1 / (1 + depth * 0.09);
+  if (x1 < x0 || y1 < y0) return;
+  for (let x = x0; x <= x1; x++) {
+    if (zbuf[x] < depth) continue;
+    const u = (x - (sx - wpx / 2)) / wpx;
+    for (let y = y0; y <= y1; y++) {
+      const v = (y - yTop) / Math.max(1, yBot - yTop);
+      const tabla = ((v * 3) % 1) < 0.08 || v < 0.06;
+      const borde = u < 0.07 || u > 0.93;
+      const cruz = Math.abs(u - v) < 0.07 || Math.abs(u + v - 1) < 0.07;
+      const c = (borde || tabla) ? [86, 58, 30] : (cruz ? [172, 132, 74] : [148, 106, 56]);
+      buf[y * W + x] = RGB(c[0] * sh | 0, c[1] * sh | 0, c[2] * sh | 0);
+    }
+  }
+}
 
 function project(wx, wy, dirX, dirY, planeX, planeY) {
   const dx = wx - PX, dy = wy - PY;
@@ -365,25 +422,27 @@ function render(now) {
     }
   }
 
-  // policias (billboards)
+  // policias, premios y cajas (billboards)
   for (const t of G.targets) {
     const p = project(t.x, t.y, dirX, dirY, planeX, planeY);
     if (!p) continue;
-    const h = (0.90 * PROJ) / p.depth, w = h * (SPRW / SPRH);
-    const ybot = HOR2 + (0.5 * PROJ) / p.depth;
-    const top = ybot - h;
-    const x0 = Math.max(0, Math.floor(p.sx - w / 2)), x1 = Math.min(W - 1, Math.ceil(p.sx + w / 2));
-    const y0 = Math.max(0, Math.floor(top)), y1 = Math.min(H - 1, Math.floor(ybot));
+    if (t.zc > 0.02) drawCrate(p.depth, p.sx, t.zc, HOR2);
+    const g = sprGeom(t, p.depth, HOR2);
+    const x0 = Math.max(0, Math.floor(p.sx - g.w / 2)), x1 = Math.min(W - 1, Math.ceil(p.sx + g.w / 2));
+    const y0 = Math.max(0, Math.floor(g.top)), y1 = Math.min(H - 1, Math.floor(g.ybot));
     if (x1 < x0 || y1 < y0) continue;
     const band = Math.min(BANDS - 1, Math.max(0, (p.depth * 0.42) | 0));
-    const tbl = t.type === 'gold' ? SPRC_GOLD : SPRC;
+    const isPrize = t.type === 'prize';
+    const spr = isPrize ? STAR : SPR;
+    const tbl = isPrize ? (Math.sin((now + t.ph * 200) / 90) > 0 ? SPRC_STAR : SPRC_STAR2)
+                        : (t.type === 'gold' ? SPRC_GOLD : SPRC);
     for (let x = x0; x <= x1; x++) {
       if (zbuf[x] < p.depth) continue;
-      const sc = Math.min(SPRW - 1, Math.max(0, ((x - (p.sx - w / 2)) / w * SPRW) | 0));
+      const sc = Math.min(g.sw - 1, Math.max(0, ((x - (p.sx - g.w / 2)) / g.w * g.sw) | 0));
       for (let y = y0; y <= y1; y++) {
-        const sr = Math.min(SPRH - 1, Math.max(0, ((y - top) / h * SPRH) | 0));
-        const ch = SPR[sr][sc];
-        if (ch === '.') continue;
+        const sr = Math.min(g.sh - 1, Math.max(0, ((y - g.top) / g.h * g.sh) | 0));
+        const ch = spr[sr][sc];
+        if (ch === '.' || ch === undefined) continue;
         const c = tbl[ch][band];
         buf[y * W + x] = RGB(c[0], c[1], c[2]);
       }
@@ -514,6 +573,11 @@ function sndClick() {
 }
 
 // ============================================================ reglas
+const PU = [
+  { id: 'tiempo', txt: '+10 s', col: '#7de07d' },
+  { id: 'rafaga', txt: 'RÁFAGA 6 s', col: '#ffd23f' },
+  { id: 'doble', txt: 'PUNTOS x2 8 s', col: '#ff9a3c' },
+];
 const dif = () => Math.min(1, Math.max(0, (60 - G.time) / 60));   // 0 -> 1
 const lifeMs = () => 6200 - dif() * 2000;                          // 6,2 s -> 4,2 s
 const maxTargets = () => 2 + Math.round(dif() * 2);                // 2 -> 4 a la vez
@@ -526,13 +590,27 @@ function spawn(now) {
   const s = SPOTS[i];
   const r = Math.random();
   const type = r < 0.12 ? 'gold' : (r < 0.42 ? 'mover' : 'cop');
-  const t = { x: s.x, y: s.y, bx: s.x, by: s.y, cell: s.cell, born: now,
+  // altura: 40 % encima de una caja (0.30) o de dos (0.55)
+  const rz = Math.random();
+  const zc = rz < 0.16 ? 0.55 : (rz < 0.42 ? 0.30 : 0);
+  const t = { x: s.x, y: s.y, bx: s.x, by: s.y, cell: s.cell, born: now, zc, zb: zc, z: 0,
               life: type === 'gold' ? lifeMs() * 0.9 : lifeMs(), alive: true, type, ph: Math.random() * 6.28 };
   if (type === 'mover') {                        // se desliza de lado (perpendicular a la vista)
     const dx = s.x - PX, dy = s.y - PY, d = Math.hypot(dx, dy) || 1;
     t.px = -dy / d; t.py = dx / d;
   }
   G.targets.push(t);
+}
+
+function spawnPrize(now, sx, sy) {
+  const busy = new Set(G.targets.map(t => t.cell));
+  let i = 0, tries = 0;
+  do { i = (Math.random() * SPOTS.length) | 0; tries++; } while (busy.has(SPOTS[i].cell) && tries < 40);
+  const s = SPOTS[i];
+  G.targets.push({ x: s.x, y: s.y, bx: s.x, by: s.y, cell: s.cell, born: now, zc: 0, zb: 0.30, z: 0,
+                   life: 9000, alive: true, type: 'prize', ph: Math.random() * 6.28 });
+  popup('¡PREMIO!', '#ffd23f', W / 2, HOR - 46, 900);
+  sndPing(1320, 0.1, 0.16); sndPing(1760, 0.12, 0.16, 0.09);
 }
 
 function popup(text, col, x, y, life = 850) {
@@ -551,9 +629,10 @@ function burst(x, y, n, cols, spd = 90) {
 function shoot(now) {
   if (G.mode !== 'play') return;
   if (now < G.reloadUntil) return;
-  if (now - G.lastShot < 112) return;
+  const rafaga = now < G.rapidUntil;
+  if (now - G.lastShot < (rafaga ? 55 : 112)) return;
   if (G.ammo <= 0) { startReload(now); return; }
-  G.lastShot = now; G.ammo--; G.shots++;
+  G.lastShot = now; if (!rafaga) G.ammo--; G.shots++;
   G.flashUntil = now + 55; G.kickUntil = now + 70;
   sndShot();
   if (!G.targets.length) { G.combo = 0; updHud(now, true); }
@@ -567,11 +646,10 @@ function shoot(now) {
     const p = project(t.x, t.y, dirX, dirY, planeX, planeY);
     if (!p) continue;
     if (p.depth > zbuf[cx] + 0.25) continue;
-    const h = (0.90 * PROJ) / p.depth, w = h * (SPRW / SPRH);
-    const ybot = HOR + pitch + (0.5 * PROJ) / p.depth, top = ybot - h;
-    if (cx < p.sx - w / 2 || cx > p.sx + w / 2) continue;
-    if (cy < top || cy > ybot) continue;
-    hit = { t, head: cy < top + h * (SPRHEAD / SPRH), sx: p.sx, top, h };
+    const g = sprGeom(t, p.depth, HOR + pitch);
+    if (cx < p.sx - g.w / 2 || cx > p.sx + g.w / 2) continue;
+    if (cy < g.top || cy > g.ybot) continue;
+    hit = { t, head: t.type !== 'prize' && cy < g.top + g.h * (SPRHEAD / SPRH), sx: p.sx, top: g.top, h: g.h };
     break;
   }
   if (hit) {
@@ -580,8 +658,26 @@ function shoot(now) {
     G.hits++; G.hitMarkUntil = now + 130;
     if (hit.head) G.heads++;
     G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo); G.lastHitAt = now;
+    if (t.type === 'prize') {
+      // ---- premio: +500 y power-up
+      G.prizes++;
+      G.score += 500;
+      const pu = PU[(Math.random() * PU.length) | 0];
+      if (pu.id === 'tiempo') G.time = Math.min(99, G.time + 10);
+      if (pu.id === 'rafaga') { G.rapidUntil = now + 6000; G.ammo = 30; G.reloadUntil = 0; }
+      if (pu.id === 'doble') G.doubleUntil = now + 8000;
+      popup('+500', '#ffd23f', hit.sx, hit.top, 1000);
+      popup(pu.txt, pu.col, hit.sx, hit.top - 12, 1100);
+      burst(hit.sx, hit.top, 26, ['#ffd23f', '#fff2b0', '#ffb03a', '#fff']);
+      G.shake = 4;
+      sndPing(880, 0.1, 0.18, 0.28); sndPing(1180, 0.1, 0.18, 0.36);
+      sndPing(1480, 0.12, 0.18, 0.44); sndPing(1980, 0.2, 0.18, 0.52);
+      if (G.ammo === 0) startReload(now);
+      return;
+    }
+    G.kills++;
     const base = t.type === 'gold' ? (hit.head ? 400 : 250) : (hit.head ? 150 : 100);
-    const mult = 1 + Math.min(G.combo - 1, 10) * 0.1;
+    const mult = (1 + Math.min(G.combo - 1, 10) * 0.1) * (now < G.doubleUntil ? 2 : 1);
     const pts = Math.round(base * mult);
     G.score += pts;
 
@@ -601,6 +697,7 @@ function shoot(now) {
       sndPing(660, 0.1, 0.16, 0.12); sndPing(880, 0.1, 0.16, 0.2); sndPing(1320, 0.14, 0.18, 0.28);
       popup('COMBO x' + G.combo, '#ffd23f', W / 2, HOR - 34, 900);
     }
+    if (G.kills % 5 === 0) spawnPrize(now, hit.sx, hit.top);
     // subida de nivel durante la ronda
     const lv = lvlOf(G.xpTotal + G.score);
     if (lv > G.levelAtStart) {
@@ -642,6 +739,7 @@ function startGame() {
   G.ammo = 30; G.reloadUntil = 0; G.holding = false;
   G.hitMarkUntil = 0; G.flashUntil = 0; G.kickUntil = 0;
   G.combo = 0; G.bestCombo = 0; G.lastHitAt = now; G.pops = []; G.parts = []; G.shake = 0;
+  G.kills = 0; G.prizes = 0; G.rapidUntil = 0; G.doubleUntil = 0;
   G.levelAtStart = lvlOf(G.xpTotal);
   ang = 0; pitch = 0; cv.style.transform = '';
   document.getElementById('ov').classList.add('hide');
@@ -666,6 +764,8 @@ function endGame() {
       <tr><td>Tiros / aciertos</td><td>${G.shots} · ${G.hits} (${acc}%)</td></tr>
       <tr><td>Headshots</td><td>${G.heads}</td></tr>
       <tr><td>Mejor combo</td><td>x${G.bestCombo}</td></tr>
+      <tr><td>Muertos</td><td>${G.kills}</td></tr>
+      <tr><td>Premios</td><td>${G.prizes}</td></tr>
       <tr><td>Se escaparon</td><td>${G.escapes}</td></tr>
       <tr><td>+XP</td><td>${G.score}</td></tr>
       <tr><td>Récord</td><td>${G.best}</td></tr>
@@ -689,17 +789,22 @@ function frame(now) {
     if (G.reloadUntil && now >= G.reloadUntil) endReload();
     if (G.holding) shoot(now);
 
-    // movimiento de los que se deslizan
+    // movimiento de los que se deslizan y altura (suben desde el suelo)
     for (const t of G.targets) {
-      if (t.type !== 'mover') continue;
-      const k = Math.sin((now - t.born) / 1000 * 2.1 + t.ph) * 0.32;
-      t.x = t.bx + t.px * k; t.y = t.by + t.py * k;
+      if (t.type === 'mover') {
+        const k = Math.sin((now - t.born) / 1000 * 2.1 + t.ph) * 0.32;
+        t.x = t.bx + t.px * k; t.y = t.by + t.py * k;
+      }
+      const age = now - t.born;
+      const rise = Math.min(1, age / 300);
+      const flotar = t.type === 'prize' ? Math.sin(age / 320) * 0.07 : 0;
+      t.z = t.zb + flotar - (1 - rise) * 0.85;
     }
     // caducidad
     for (const t of G.targets) {
       if (t.alive && now - t.born > t.life) {
-        t.alive = false; G.escapes++;
-        G.combo = 0;
+        t.alive = false;
+        if (t.type !== 'prize') { G.escapes++; G.combo = 0; }
         const cA = Math.cos(ang), sA = Math.sin(ang);
         const pj = project(t.x, t.y, cA, sA, -sA * FOV, cA * FOV);
         if (pj && pj.sx > 8 && pj.sx < W - 8) popup('se fue', '#8d8d99', pj.sx, HOR - 16, 600);
@@ -733,13 +838,19 @@ function updHud(now, force) {
   const balas = G.reloadUntil > now ? '···' : G.ammo;
   const t = Math.ceil(G.time);
   const mult = 1 + Math.min(Math.max(0, G.combo - 1), 10) * 0.1;
-  const s = `${G.score}|${t}|${balas}|${G.combo}`;
+  const vivos = G.targets.reduce((n, q) => n + (q.type !== 'prize' ? 1 : 0), 0);
+  const pu = now < G.rapidUntil ? 'RÁFAGA' : (now < G.doubleUntil ? 'x2' : '');
+  const s = `${G.score}|${t}|${balas}|${G.combo}|${G.kills}|${vivos}|${G.kills % 5}|${pu}`;
   if (s === hudCache && !force) return;
   hudCache = s;
   document.getElementById('h-puntos').textContent = G.score;
   document.getElementById('h-tiempo').textContent = t;
   document.getElementById('h-balas').textContent = balas;
   document.getElementById('h-combo').textContent = 'x' + mult.toFixed(1);
+  document.getElementById('h-muertos').textContent = G.kills;
+  document.getElementById('h-vivos').textContent = vivos;
+  document.getElementById('h-premio').textContent = (G.kills % 5) + '/5';
+  document.getElementById('w-pu').innerHTML = pu ? '⚡ <b>' + pu + '</b>' : '';
   const wc = document.getElementById('w-combo');
   wc.className = 'combo' + (G.combo >= 3 ? ' on' : '');
   document.getElementById('w-tiempo').className = t <= 10 ? 'hot' : '';

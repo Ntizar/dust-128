@@ -20,6 +20,14 @@ que asoman** por pasillos, esquinas y la zona A. 60 segundos por ronda: cuerpo 1
 - **COMBO**: cada acierto seguido sube el multiplicador (x1,1 → x2,0); se pierde si dejas escapar a
   uno o pasas 6 s sin acertar. Números flotantes «+150 / HEADSHOT», partículas, fogonazo y sacudida
   de pantalla al acertar.
+- **Alturas**: 40 % de los policías salen subidos a una caja de madera (una o dos cajas: 0,30 o 0,55
+  de altura), todos brotan del suelo en 0,3 s y los premios flotan.
+- **Premios**: cada 5 policías abatidos aparece una **estrella dorada** que flota 9 s (aviso «¡PREMIO!»
+  y silbido). Al dispararle: +500 puntos y un power-up al azar — **+10 s** de tiempo, **RÁFAGA**
+  (6 s disparando al doble de cadencia y sin gastar balas) o **x2** (8 s a doble puntuación). La HUD
+  lleva la cuenta `PREMIO 3/5`.
+- **Marcador**: la HUD muestra **MUERTOS** (policías abatidos) y **VIVOS** (los que hay ahora mismo
+  en pantalla), además de puntos, tiempo, combo, balas y progreso de premio.
 - **Progresión guardada** en `localStorage`: XP total, nivel (umbral `800·(n-1)²`), barra de nivel y
   récord. Los niveles se anuncian en pantalla durante la partida.
 - Controles: **arrastra** (o mueve el ratón) para girar, **FUEGO** para disparar (en PC, clic con
