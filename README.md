@@ -1,12 +1,24 @@
 # DUST 128 — Counter-Strike para ZX Spectrum 128K
 
+**Jugar ya, desde el móvil o el navegador: <https://ntizar.github.io/dust-128/>**
+(manda la imagen `docs/img.js`, los mandos táctiles y un emulador Z80 en JS — `docs/z80.mjs`.)
+
 Shooter cenital (2D vista desde arriba) escrito en **Z80 / ensamblador** para **ZX Spectrum 128K**.
 Inspirado en el mapa **Dust2** de Counter-Strike: mapa 32×21 celdas, zona **A** con marcas del site,
 pasillos, cajas, puertas, HUMO, FLASH y FRAG, **AK-47** y **Desert Eagle**, escudo y casco, y la
 **bomba**: plantar en A, defender 50 s y aguantar a **3 policías** que vuelven a por ti y van
 aprendiendo (suben de nivel cada vez que te matan o se les mata).
 
-## Arrancar
+## Versión web / móvil (`docs/`)
+
+`docs/index.html` es la misma ROM ejecutada en el navegador: carga el binario (base64 en `docs/img.js`)
+en la memoria del Spectrum emulada por `docs/z80.mjs`, pinta el bitmap + atributos en un `<canvas>`
+256×192 y corre a 3,5 MHz emulados con `requestAnimationFrame`. Los botones táctiles y el teclado
+escriben en la misma matriz de teclas (`m.keys(fila)`): cruz = Q A O P, FUEGO = ESPACIO, E = plantar,
+AK/DGL = 1/2, HUMO/FLASH/FRAG = 3/4/5. Layout adaptable: en vertical pantalla arriba y mandos abajo;
+en horizontal pantalla a la izquierda y mandos a la derecha. GitHub Pages sirve la carpeta `/docs`.
+
+## Arrancar en un Spectrum de verdad
 
 Volcar `build/dust128.tap` en un **ZX Spectrum 128** (emulador tipo Fuse, ZXSpin, RetroVirtualMachine,
 o hardware real con DivMMC) y cargarlo:
