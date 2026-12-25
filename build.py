@@ -114,7 +114,11 @@ def main():
     web = Path(__file__).resolve().parent / 'docs'
     if web.is_dir():
         (web / 'img.js').write_text('window.IMG="' + base64.b64encode(bytes(img)).decode() + '";\n')
-        clave = ['px', 'py', 'pdir', 'aim_ext', 'gstate', 'fase', 'kills', 'php', 'pweap', 'pak']
+        clave = ['px', 'py', 'pdir', 'aim_ext', 'gstate', 'fase', 'kills', 'php', 'pweap', 'pak',
+                 'MAP', 'SOLID', 'EBOT', 'bombcell', 'btime', 'nivel', 'score', 'pdead', 'pplant',
+                 'parm', 'phelm', 'phumo', 'pflash', 'pfrag', 'pblind', 'flashT', 'wait_frame', 'pdeag',
+                 'erase_player', 'erase_bots', 'erase_fx', 'draw_bots', 'draw_player', 'draw_fx',
+                 'drawhud', 'smk_all', 'attr_flash', 'attr_restore']
         (web / 'sym.js').write_text('window.SYM=' + json.dumps({k: sym[k] for k in clave}) + ';\n')
         print('web: docs/img.js y docs/sym.js actualizados')
     (build / 'syms.txt').write_text('\n'.join(f'{k} = {v}' for k, v in sorted(sym.items(), key=lambda kv: kv[1])))

@@ -9,16 +9,23 @@ pasillos, cajas, puertas, HUMO, FLASH y FRAG, **AK-47** y **Desert Eagle**, escu
 **bomba**: plantar en A, defender 50 s y aguantar a **3 policías** que vuelven a por ti y van
 aprendiendo (suben de nivel cada vez que te matan o se les mata).
 
-## Versión web / móvil (`docs/`)
+## Versión web / móvil (`docs/`) — vista en primera persona
 
-`docs/index.html` es la misma ROM ejecutada en el navegador: carga el binario (base64 en `docs/img.js`)
-en la memoria del Spectrum emulada por `docs/z80.mjs`, pinta el bitmap + atributos en un `<canvas>`
-256×192 y corre a 3,5 MHz emulados con `requestAnimationFrame`. Los botones táctiles y el teclado
-escriben en la misma matriz de teclas (`m.keys(fila)`): cruz = Q A O P, FUEGO = ESPACIO, E = plantar,
-AK/DGL = 1/2, HUMO/FLASH/FRAG = 3/4/5. En PC: **WASD** mueve, el **ratón apunta** (la dirección de
-mira se escribe en `pdir` con `aim_ext=1`, así moverse no cambia la puntería) y el **clic izquierdo
-dispara**. En móvil se apunta arrastrando el dedo por la pantalla y se dispara con FUEGO. Layout adaptable: en vertical pantalla arriba y mandos abajo;
-en horizontal pantalla a la izquierda y mandos a la derecha. GitHub Pages sirve la carpeta `/docs`.
+`docs/index.html` carga la ROM en un emulador Z80 en JS (`docs/z80.mjs`, imagen en `docs/img.js`),
+y **pinta una vista en primera persona** (raycaster tipo Doom/Wolfenstein: 256x168, 256 rayos DDA
+contra el mapa de 32x21 celdas, paredes con ladrillo y sombreado por distancia, billboards para los
+policías y la bomba, arma y mira superpuestas, HUD en HTML).
+
+El Z80 sigue llevando todo el juego —IA de los policías, disparo, daño, granadas, bomba, rondas—
+pero en la web se le parchean las rutinas de dibujo 2D (`erase_*/draw_*/smk_all/attr_*` → `ret`) y
+la espera de frame baja a 1/4: así el tick va a ~28 Hz reales en vez de 8. El movimiento del jugador
+lo mueve la página leyendo/escribiendo `px/py` del Spectrum (misma colisión de caja ±3 px que
+`blocked`), y la puntería se escribe en `pdir` con `aim_ext=1`.
+
+Controles: en PC **WASD** mueve, el **ratón** gira (pointer lock, clic en la pantalla) y el **clic
+izquierdo** dispara; E planta, 1/2 arma, 3/4/5 granada, flechas ←→ también giran. En móvil: la
+cruz mueve/estrafea, **arrastrar sobre la pantalla gira**, FUEGO dispara, E planta, botones de armas
+y granadas. GitHub Pages sirve la carpeta `/docs`.
 
 ## Arrancar en un Spectrum de verdad
 
@@ -37,7 +44,7 @@ código en 0x8000 (23.9 KB, datos en 0xC000).
 | Tecla | Acción |
 |---|---|
 | **W A S D** o flechas (en Spectrum: **Q / A / O / P**) | mover (con diagonales) |
-| **ratón** | apuntar (o arrastrar el dedo en pantalla) |
+| **ratón** | girar la vista (clic: pointer lock) |
 | **clic / SPACE** | disparar |
 | **1 / 2** | AK-47 / Desert Eagle |
 | **3 / 4 / 5** | granada de humo / flash / fragmentación |

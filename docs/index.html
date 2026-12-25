@@ -8,15 +8,15 @@
 <style>
   :root { --ink:#e8e8ea; --dim:#8d8d99; --panel:#17171d; --line:#2c2c38; --hi:#ffd23f;
     --btn: 52px; }
-  @supports (height: 1dvh) { :root { --btn: clamp(48px, 9.4dvh, 96px); } }
-  @supports not (height: 1dvh) { :root { --btn: clamp(48px, 9.4vh, 96px); } }
+  @supports (height: 1dvh) { :root { --btn: clamp(46px, 8.4dvh, 84px); } }
+  @supports not (height: 1dvh) { :root { --btn: clamp(46px, 8.4vh, 84px); } }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin:0; height:100%; background:#0a0a0f; color:var(--ink);
     font: 14px/1.3 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
   body { display:flex; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none; }
-  #shell { width:100%; max-width:520px; display:flex; flex-direction:column; gap:8px;
+  #shell { width:100%; max-width:520px; display:flex; flex-direction:column; gap:6px;
     min-height:100vh; min-height:100dvh; justify-content:space-between;
-    padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
+    padding: calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom)); }
   header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   h1 { font-size:14px; margin:0; letter-spacing:.04em; font-weight:700; white-space:nowrap; }
   h1 small { color:var(--dim); font-weight:400; letter-spacing:0; }
@@ -24,16 +24,20 @@
     padding:6px 10px; font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
   #wrap { background:#000; border:1px solid var(--line); border-radius:10px; overflow:hidden; line-height:0;
     display:flex; justify-content:center; }
-  canvas { cursor: crosshair; display:block; width: min(100%, calc(46vh * 4 / 3)); width: min(100%, calc(46dvh * 4 / 3));
-    height:auto; aspect-ratio: 4 / 3; image-rendering: pixelated; image-rendering: crisp-edges; background:#000; }
-  #ctrl { display:flex; flex-direction:column; gap:8px; }
-  #pad { display:flex; gap:10px; align-items:stretch; }
+  canvas { display:block; width: min(100%, calc(46vh * 256 / 168)); width: min(100%, calc(46dvh * 256 / 168));
+    height:auto; aspect-ratio: 256 / 168; image-rendering: pixelated; image-rendering: crisp-edges; background:#000; }
+  #hud { display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:center; align-items:center;
+    font-size:12px; color:var(--dim); padding:2px 4px; min-height:22px; }
+  #hud b { color:var(--ink); font-variant-numeric: tabular-nums; }
+  #hud .warn b { color:var(--hi); }
+  #ctrl { display:flex; flex-direction:column; gap:6px; }
+  #pad { display:flex; gap:8px; align-items:stretch; }
   .dpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr);
     gap:6px; flex:1 1 55%; }
-  .dpad button:nth-child(1) { grid-area:1/2; }   /* arriba  Q */
-  .dpad button:nth-child(2) { grid-area:2/1; }   /* izq     O */
-  .dpad button:nth-child(3) { grid-area:2/3; }   /* der     P */
-  .dpad button:nth-child(4) { grid-area:3/2; }   /* abajo   A */
+  .dpad button:nth-child(1) { grid-area:1/2; }
+  .dpad button:nth-child(2) { grid-area:2/1; }
+  .dpad button:nth-child(3) { grid-area:2/3; }
+  .dpad button:nth-child(4) { grid-area:3/2; }
   .mid { grid-area:2/2; }
   .right { display:flex; flex-direction:column; gap:6px; flex:1 1 45%; }
   .right .row2 { display:flex; gap:6px; }
@@ -52,17 +56,16 @@
   @media (max-height: 620px) { p { display:none; } button.key { min-height:44px; } }
   @media (orientation: landscape) and (max-height: 520px) {
     header { display:none; }
-    #shell { flex-direction:row; align-items:center; justify-content:center; max-width:900px; gap:10px; }
+    #shell { flex-direction:row; align-items:center; justify-content:center; max-width:900px; gap:8px; }
     #wrap { flex:0 0 auto; }
-    canvas { width: min(100%, calc(82vh * 4 / 3)); }
+    canvas { width: min(100%, calc(74vh * 256 / 168)); }
     #ctrl { flex:1 1 auto; max-width:430px; }
   }
   @media (max-height: 460px) {
-    h1 small, #fs { display:none; }
     button.key { min-height:38px; font-size:13px; }
     button.key small { display:none; }
-    .dpad { gap:4px; } #row button { min-height:36px; }
-    #shell { gap:5px; }
+    .dpad { gap:4px; } #row button { min-height:34px; }
+    #shell { gap:4px; }
   }
 </style>
 </head>
@@ -72,168 +75,390 @@
     <h1>DUST 128 <small>· ZX Spectrum 128</small></h1>
     <button id="fs" type="button">Pantalla completa</button>
   </header>
-  <div id="wrap"><canvas id="scr" width="256" height="192"></canvas></div>
+  <div id="wrap"><canvas id="scr" width="256" height="168"></canvas></div>
+  <div id="hud">
+    <span>VIDA <b id="h-php">100</b></span>
+    <span>ESC <b id="h-parm">100</b></span>
+    <span id="h-weap">AK-47 <b id="h-pak">30</b></span>
+    <span>HUMO <b id="h-phumo">2</b> · FLASH <b id="h-pflash">2</b> · FRAG <b id="h-pfrag">2</b></span>
+    <span>PTS <b id="h-score">0</b></span>
+    <span id="h-fase">CACERÍA</span>
+  </div>
   <div id="ctrl">
-  <div id="pad">
-    <div class="dpad">
-      <button class="key" data-k="Q" aria-label="arriba">▲</button>
-      <button class="key" data-k="O" aria-label="izquierda">◀</button>
-      <button class="key" data-k="P" aria-label="derecha">▶</button>
-      <button class="key" data-k="A" aria-label="abajo">▼</button>
-      <button class="key mid" data-k="E" aria-label="plantar">E<small>plantar</small></button>
-    </div>
-    <div class="right">
-      <button class="key fire" data-k="SPACE" aria-label="disparar">FUEGO</button>
-      <div class="row2">
-        <button class="key" data-k="1">AK</button>
-        <button class="key" data-k="2">DGL</button>
+    <div id="pad">
+      <div class="dpad">
+        <button class="key" data-mv="f" aria-label="adelante">▲</button>
+        <button class="key" data-mv="l" aria-label="izquierda">◀</button>
+        <button class="key" data-mv="r" aria-label="derecha">▶</button>
+        <button class="key" data-mv="b" aria-label="atras">▼</button>
+        <button class="key mid" data-k="E" aria-label="plantar">E<small>plantar</small></button>
+      </div>
+      <div class="right">
+        <button class="key fire" data-k="SPACE" aria-label="disparar">FUEGO</button>
+        <div class="row2">
+          <button class="key" data-k="1">AK</button>
+          <button class="key" data-k="2">DGL</button>
+        </div>
       </div>
     </div>
-  </div>
-  <div id="row">
-    <button class="key" data-k="3">HUMO</button>
-    <button class="key" data-k="4">FLASH</button>
-    <button class="key" data-k="5">FRAG</button>
-  </div>
-  <p>WASD / flechas mover · ratón apuntar · clic disparar · E plantar · 1/2 arma · 3/4/5 granada</p>
+    <div id="row">
+      <button class="key" data-k="3">HUMO</button>
+      <button class="key" data-k="4">FLASH</button>
+      <button class="key" data-k="5">FRAG</button>
+    </div>
+    <p>PC: WASD mover · ratón girar/apuntar · clic disparar · E plantar · 1/2 arma · 3/4/5 granada</p>
   </div>
 </div>
 <script src="img.js"></script>
 <script src="sym.js"></script>
 <script type="module">
 import { M } from './z80.mjs';
+const S = window.SYM;
 
-// --- filas de teclado del Spectrum (bit a 0 = pulsada)
-const KMAP = { Q:[2,0], A:[1,0], O:[5,1], P:[5,0], SPACE:[7,0], E:[2,2],
-               '1':[3,0], '2':[3,1], '3':[3,2], '4':[3,3], '5':[3,4], ENTER:[6,0] };
-
-const held = new Set();        // teclas pulsadas (codigo de KMAP)
-
-// --- maquina: cargar la imagen (0x8000) en la memoria del Spectrum
+// ---------------------------------------------------------------- maquina
 const m = new M();
 const img = Uint8Array.from(atob(window.IMG), c => c.charCodeAt(0));
 for (let i = 0; i < img.length; i++) m.wr(0x8000 + i, img[i]);
 m.pc = 0x8000; m.sp = 0xF800;
 
+// el Z80 sigue llevando el juego (IA, bomba, daño, rondas) pero no dibuja el mapa 2D:
+// la vista en primera persona la pinta esta pagina. La espera de frame se acorta para
+// que el tick vaya a ~25 Hz reales (antes: dibujo + espera = 8 fps).
+for (const k of ['erase_player', 'erase_bots', 'erase_fx', 'draw_bots', 'draw_player', 'draw_fx',
+                 'drawhud', 'smk_all', 'attr_flash', 'attr_restore']) m.wr(S[k], 0xC9);
+m.wr(S.wait_frame + 3, 1);
+
+// teclas del Spectrum (bit a 0 = pulsada)
+const KMAP = { Q:[2,0], A:[1,0], O:[5,1], P:[5,0], SPACE:[7,0], E:[2,2],
+               '1':[3,0], '2':[3,1], '3':[3,2], '4':[3,3], '5':[3,4], ENTER:[6,0] };
+const held = new Set();
 m.keys = (r) => {
   let v = 0xff;
-  for (const k of held) {
-    const def = KMAP[k];
-    if (def && def[0] === r) v &= ~(1 << def[1]);
-  }
+  for (const k of held) { const d = KMAP[k]; if (d && d[0] === r) v &= ~(1 << d[1]); }
   return v;
 };
 
-// --- render: memoria de pantalla 256x192 modo bitmap ZX (attrs 0x5800)
-const cv = document.getElementById('scr');
-const ctx = cv.getContext('2d', { alpha: false });
-const frame = ctx.createImageData(256, 192);
-const px = frame.data;
-const PAL = new Uint8Array(512);   // 2 niveles (normal/brillante) x 16 colores x rgb
-function initPal() {
-  const ch = [[0,0,0],[0,0,205],[205,0,0],[205,0,205],[0,205,0],[0,205,205],[205,205,0],[205,205,205]];
-  for (let br = 0; br < 2; br++) for (let c = 0; c < 8; c++) for (let k = 0; k < 3; k++) {
-    const base = ch[c][k] ? 205 : 0;
-    PAL[(br * 16 + c) * 3 + k] = base ? (br ? 255 : 205) : 0;
-  }
-}
-initPal();
-function draw() {
-  const s = m.banks[5];
-  for (let y = 0; y < 192; y++) {
-    const rowBase = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2);
-    const attrRow = 6144 + (y >> 3) * 32;
-    for (let x = 0; x < 256; x++) {
-      const at = s[attrRow + (x >> 3)];
-      const bit = (s[rowBase | (x >> 3)] >> (7 - (x & 7))) & 1;
-      const col = bit ? (at & 7) : (at >> 3) & 7;
-      const br = (at & 64) ? 1 : 0;
-      const pi = (br * 16 + col) * 3;
-      const o = (y * 256 + x) * 4;
-      px[o] = PAL[pi]; px[o+1] = PAL[pi+1]; px[o+2] = PAL[pi+2]; px[o+3] = 255;
-    }
-  }
-  ctx.putImageData(frame, 0, 0);
+// mapa (32x21) y tabla de solidos
+const solid = new Uint8Array(8);
+for (let i = 0; i < 5; i++) solid[i] = m.rd(S.SOLID + i) & 1;
+const map = new Uint8Array(32 * 21);
+for (let i = 0; i < map.length; i++) map[i] = m.rd(S.MAP + i);
+const isSolid = (cx, cy) => cx < 0 || cy < 0 || cx >= 32 || cy >= 21 || solid[map[cy * 32 + cx]] !== 0;
+function freeAt(x, y) {           // misma caja que `blocked` del Z80: +-3 px
+  const x0 = (x - 3) >> 3, x1 = (x + 3) >> 3, y0 = (y - 3) >> 3, y1 = (y + 3) >> 3;
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) if (isSolid(cx, cy)) return false;
+  return true;
 }
 
-// --- bucle: 3.5 MHz emulados, presupuesto por frame real
-let last = performance.now(), budget = 0, ticks = 0, frames = 0;
+// ---------------------------------------------------------------- render 3D
+const W = 256, H = 168, HORIZON = H / 2, FOV = 0.66, WALLH = 194;
+const cv = document.getElementById('scr');
+const ctx = cv.getContext('2d', { alpha: false });
+const frame = ctx.createImageData(W, H);
+const buf = new Uint32Array(frame.data.buffer);
+const zbuf = new Float32Array(W);
+const rgb = (r, g, b) => (255 << 24) | (b << 16) | (g << 8) | r;
+const shade = (c, k) => {
+  const r = Math.min(255, (c & 255) * k) | 0, g = Math.min(255, ((c >> 8) & 255) * k) | 0, b = Math.min(255, ((c >> 16) & 255) * k) | 0;
+  return (255 << 24) | (b << 16) | (g << 8) | r;
+};
+const BASE = { 1: rgb(158, 86, 62), 2: rgb(112, 118, 132) };
+const WALLPAL = {};
+for (const t of [1, 2]) { WALLPAL[t] = []; for (let i = 0; i < 8; i++) WALLPAL[t].push(shade(BASE[t], 1 - i * 0.115)); }
+const ceilingCol = new Uint32Array(H), floorCol = new Uint32Array(H);
+for (let y = 0; y < H; y++) {
+  if (y < HORIZON) { const t = y / HORIZON; ceilingCol[y] = rgb(16 + 26 * t | 0, 20 + 30 * t | 0, 30 + 42 * t | 0); }
+  else { const t = (y - HORIZON) / HORIZON; floorCol[y] = rgb(132 - 64 * t | 0, 112 - 54 * t | 0, 82 - 40 * t | 0); }
+}
+
+// sprites de los policias (billboard) y de la bomba
+const BOT = [
+  "..HHHH....", ".HHHHHH...", ".HSSSSH...", ".HSESES...", "..SSSS....",
+  ".VVVVVV...", "VVVVVVVV..", "VVVVVVVVG.", ".VVVVVV...", ".VVVVVV...",
+  "..VVVV....", "..PPPP....", "..PP.PP...", "..PP.PP...", "..PP.PP...",
+  "..PP.PP...", ".PPP.PPP..", ".BBB.BBB..",
+];
+const BOTCOL = { H:[62,84,54], S:[201,161,122], E:[16,16,20], V:[46,62,80], G:[24,24,28], P:[44,44,56], B:[14,14,16] };
+const BOMB = [ ".RRRR.", "RRRRRR", "RR.Y.R", "RRRRRR", ".RRRR." ];
+const BOMBCOL = { R:[214, 48, 32], Y:[255, 226, 90] };
+const SPRCACHE = new Map();
+function sprColor(ch, band) {
+  const key = ch + band;
+  let c = SPRCACHE.get(key);
+  if (c === undefined) {
+    const base = BOTCOL[ch] || BOMBCOL[ch] || [255, 0, 255];
+    c = shade(rgb(base[0], base[1], base[2]), [1, 0.82, 0.64, 0.48][band]);
+    SPRCACHE.set(key, c);
+  }
+  return c;
+}
+function billboard(cx, ybot, h, w, spr, dist) {
+  const h0 = spr.length, w0 = spr[0].length;
+  const band = Math.min(3, Math.max(0, (dist * 0.55) | 0));
+  const x0 = Math.max(0, Math.floor(cx - w / 2)), x1 = Math.min(W - 1, Math.ceil(cx + w / 2));
+  const y0 = Math.max(0, Math.floor(ybot - h)), y1 = Math.min(H - 1, Math.floor(ybot));
+  for (let x = x0; x <= x1; x++) {
+    if (zbuf[x] < dist) continue;
+    const pc = Math.min(w0 - 1, Math.max(0, ((x - (cx - w / 2)) / w * w0) | 0));
+    for (let y = y0; y <= y1; y++) {
+      const pr = Math.min(h0 - 1, Math.max(0, ((y - (ybot - h)) / h * h0) | 0));
+      const ch = spr[pr][pc];
+      if (ch !== '.') buf[y * W + x] = sprColor(ch, band);
+    }
+  }
+}
+
+let ang = 0;               // radianes; 0 = +x (este), y crece hacia abajo
+function render() {
+  const pxm = m.rd(S.px), pym = m.rd(S.py);
+  const posX = pxm / 8, posY = pym / 8;
+  const dirX = Math.cos(ang), dirY = Math.sin(ang);
+  const planeX = -dirY * FOV, planeY = dirX * FOV;
+
+  for (let y = 0; y < H; y++) buf.fill(y < HORIZON ? ceilingCol[y] : floorCol[y], y * W, y * W + W);
+
+  for (let x = 0; x < W; x++) {
+    const camX = 2 * x / W - 1;
+    const rdx = dirX + planeX * camX, rdy = dirY + planeY * camX;
+    let mapX = Math.floor(posX), mapY = Math.floor(posY);
+    const ddx = Math.abs(1 / rdx), ddy = Math.abs(1 / rdy);
+    let stepX, stepY, sdx, sdy;
+    if (rdx < 0) { stepX = -1; sdx = (posX - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - posX) * ddx; }
+    if (rdy < 0) { stepY = -1; sdy = (posY - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - posY) * ddy; }
+    let side = 0, tile = 1;
+    for (let g = 0; g < 64; g++) {
+      if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0; } else { sdy += ddy; mapY += stepY; side = 1; }
+      if (isSolid(mapX, mapY)) { tile = map[mapY * 32 + mapX] || 1; break; }
+    }
+    const dist = Math.max(0.02, side === 0 ? sdx - ddx : sdy - ddy);
+    zbuf[x] = dist;
+    const lineH = WALLH / dist;
+    const top = HORIZON - lineH / 2;
+    const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(H - 1, Math.floor(top + lineH));
+    if (y1 < y0) continue;
+    let lvl = Math.min(7, (dist * 0.85) | 0) + (side === 1 ? 1 : 0);
+    if (lvl > 7) lvl = 7;
+    const pal = WALLPAL[tile === 2 ? 2 : 1];
+    const cMain = pal[lvl], cMortar = pal[Math.min(7, lvl + 2)];
+    let wallX = side === 0 ? posY + dist * rdy : posX + dist * rdx;
+    wallX -= Math.floor(wallX);
+    const u8 = Math.min(7, (wallX * 8) | 0);
+    for (let y = y0; y <= y1; y++) {
+      const v16 = ((y - top) / lineH * 16) | 0;
+      const mortar = (v16 & 3) === 0 || ((u8 + ((v16 >> 2) & 1) * 4) & 7) === 0;
+      buf[y * W + x] = mortar ? cMortar : cMain;
+    }
+  }
+
+  // policias
+  const invDet = 1 / (planeX * dirY - dirX * planeY);
+  for (let i = 0; i < 3; i++) {
+    const b = S.EBOT + i * 32;
+    if (m.rd(b + 8) === 0) continue;
+    const dx = m.rd(b) / 8 - posX, dy = m.rd(b + 1) / 8 - posY;
+    const ty = invDet * (-planeY * dx + planeX * dy);
+    if (ty < 0.12) continue;
+    const tx = invDet * (dirY * dx - dirX * dy);
+    const sx = (W / 2) * (1 + tx / ty);
+    if (sx < -80 || sx > W + 80) continue;
+    const h = (WALLH / ty) * 0.92, w = h * 0.56;
+    billboard(sx, HORIZON + (WALLH / ty) * 0.5, h, w, BOT, ty);
+  }
+  // bomba plantada
+  if (m.rd(S.fase) === 1) {
+    const cell = m.rd(S.bombcell);
+    const dx = ((cell & 31) + 0.5) - posX, dy = (((cell >> 5) & 31) + 0.5) - posY;
+    const ty = invDet * (-planeY * dx + planeX * dy);
+    if (ty > 0.12) {
+      const tx = invDet * (dirY * dx - dirX * dy);
+      const sx = (W / 2) * (1 + tx / ty);
+      const h = (WALLH / ty) * 0.30;
+      billboard(sx, HORIZON + (WALLH / ty) * 0.5, h, h * 1.2, BOMB, ty);
+    }
+  }
+
+  ctx.putImageData(frame, 0, 0);
+
+  // ---- overlays con canvas: mira, arma, fogonazo, daño, flash
+  const now = performance.now();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillRect(W / 2 - 5, HORIZON, 3, 1); ctx.fillRect(W / 2 + 2, HORIZON, 3, 1);
+  ctx.fillRect(W / 2, HORIZON - 5, 1, 3); ctx.fillRect(W / 2, HORIZON + 2, 1, 3);
+
+  const wep = m.rd(S.pweap);
+  ctx.fillStyle = '#23232a';
+  if (wep === 0) {                       // AK-47
+    ctx.fillRect(W - 96, H - 20, 22, 9); ctx.fillStyle = '#6b4a2a';
+    ctx.fillRect(W - 78, H - 19, 16, 8); ctx.fillStyle = '#2c2c34';
+    ctx.fillRect(W - 62, H - 22, 46, 5); ctx.fillRect(W - 52, H - 16, 8, 12);
+    ctx.fillRect(W - 30, H - 24, 5, 4);
+    if (now < muzzleUntil) {
+      ctx.fillStyle = '#ffd24a'; ctx.beginPath();
+      ctx.moveTo(W - 18, H - 24); ctx.lineTo(W - 6, H - 30); ctx.lineTo(W - 10, H - 22);
+      ctx.lineTo(W, H - 25); ctx.lineTo(W - 12, H - 17); ctx.closePath(); ctx.fill();
+    }
+  } else {                               // Desert Eagle
+    ctx.fillRect(W - 74, H - 30, 12, 20); ctx.fillRect(W - 62, H - 30, 34, 9);
+    ctx.fillStyle = '#3a3a44'; ctx.fillRect(W - 34, H - 27, 5, 4);
+    if (now < muzzleUntil) {
+      ctx.fillStyle = '#ffd24a'; ctx.beginPath();
+      ctx.moveTo(W - 28, H - 26); ctx.lineTo(W - 14, H - 33); ctx.lineTo(W - 18, H - 25);
+      ctx.lineTo(W - 10, H - 26); ctx.lineTo(W - 20, H - 19); ctx.closePath(); ctx.fill();
+    }
+  }
+  if (now < hurtUntil) { ctx.fillStyle = 'rgba(200,20,20,0.30)'; ctx.fillRect(0, 0, W, H); }
+  if (m.rd(S.pblind) > 0 || m.rd(S.flashT) > 0) {
+    ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.fillRect(0, 0, W, H);
+  }
+  const gs = m.rd(S.gstate);
+  if (gs !== 1) {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, HORIZON - 16, W, 32);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(gs === 0 ? 'PULSA FUEGO PARA JUGAR' : m.rd(S.pdead) ? 'MUERTO' : 'RONDA', W / 2, HORIZON + 4);
+    ctx.textAlign = 'left';
+  }
+}
+
+// ---------------------------------------------------------------- jugador (movimiento en JS, con colision)
+const mv = { f: false, b: false, l: false, r: false };
+let turnK = 0;
+let hurtUntil = 0, muzzleUntil = 0, lastPhp = 100, lastAmmo = 30;
+let gsPrev = -1;
+
+function movePlayer(dt) {
+  const gs = m.rd(S.gstate);
+  if (gs !== 1) { gsPrev = gs; return; }
+  if (gsPrev !== 1) { ang = m.rd(S.pdir) * Math.PI / 8; gsPrev = 1; }
+  if (m.rd(S.pdead)) return;
+  if (turnK) ang += turnK * 2.4 * dt;
+  const f = (mv.f ? 1 : 0) - (mv.b ? 1 : 0), s = (mv.r ? 1 : 0) - (mv.l ? 1 : 0);
+  if (f || s) {
+    const spd = 52 * dt, st = 40 * dt;
+    const dx = Math.cos(ang) * f * spd - Math.sin(ang) * s * st;
+    const dy = Math.sin(ang) * f * spd + Math.cos(ang) * s * st;
+    let x = m.rd(S.px), y = m.rd(S.py);
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+    for (let i = 0; i < steps; i++) {
+      const nx = x + dx / steps, ny = y + dy / steps;
+      if (freeAt(Math.round(nx), y)) x = Math.round(nx);
+      if (freeAt(x, Math.round(ny))) y = Math.round(ny);
+    }
+    m.wr(S.px, x); m.wr(S.py, y);
+  }
+}
+
+function applyAim() {
+  m.wr(S.pdir, Math.round(ang / (Math.PI / 8)) & 15);
+  m.wr(S.aim_ext, 1);
+}
+
+// HUD
+const $ = id => document.getElementById(id);
+let hudN = 0;
+function updHud() {
+  if (hudN++ % 6) return;
+  $('h-php').textContent = m.rd(S.php);
+  $('h-parm').textContent = m.rd(S.parm);
+  $('h-weap').innerHTML = (m.rd(S.pweap) === 0 ? 'AK-47 ' : 'D. Eagle ') + '<b>' + m.rd(m.rd(S.pweap) === 0 ? S.pak : S.pdeag) + '</b>';
+  $('h-phumo').textContent = m.rd(S.phumo); $('h-pflash').textContent = m.rd(S.pflash); $('h-pfrag').textContent = m.rd(S.pfrag);
+  $('h-score').textContent = m.rd(S.score);
+  const fase = m.rd(S.fase), bt = m.rw(S.btime);
+  const el = $('h-fase');
+  if (fase === 1) { el.textContent = 'BOMBA ' + (bt / 25).toFixed(0) + 's'; el.className = 'warn'; }
+  else if (fase === 2 || fase === 3) { el.textContent = fase === 2 ? 'RONDA GANADA' : 'DERROTA'; el.className = 'warn'; }
+  else { el.textContent = m.rd(S.kills) + ' bajas · nivel ' + m.rd(S.nivel); el.className = ''; }
+}
+
+// ---------------------------------------------------------------- bucle principal
+let last = performance.now(), budget = 0;
 function loop(now) {
-  const dt = Math.min(80, now - last); last = now;
-  budget += dt / 1000 * 3500000;
-  applyAim();
-  const t0 = m.t;
-  const limit = t0 + 500000;              // tope de recuperacion por frame
+  const dt = Math.min(0.08, (now - last) / 1000); last = now;
+  budget += dt * 3500000;
+  const t0 = m.t, limit = t0 + 500000;
   while (m.t < t0 + budget && m.t < limit) m.step();
-  budget -= (m.t - t0);
-  if (budget > 250000) budget = 250000;
-  draw();
-  frames++;
+  budget -= m.t - t0; if (budget > 250000) budget = 250000;
+  movePlayer(dt);
+  applyAim();
+  const php = m.rd(S.php);
+  if (php < lastPhp) hurtUntil = performance.now() + 260;
+  lastPhp = php;
+  const ammo = m.rd(S.pweap) === 0 ? m.rd(S.pak) : m.rd(S.pdeag);
+  if (ammo < lastAmmo) muzzleUntil = performance.now() + 70;
+  lastAmmo = ammo;
+  render();
+  updHud();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
-// --- apuntar y disparar con el raton (o arrastrando el dedo sobre la pantalla)
-const S = window.SYM;
-let aimOn = false, aimX = 128, aimY = 96;
-function gameCoords(e) {
-  const r = cv.getBoundingClientRect();
-  return [(e.clientX - r.left) / r.width * 256, (e.clientY - r.top) / r.height * 192];
-}
-function setAim(e) { [aimX, aimY] = gameCoords(e); aimOn = true; }
-function applyAim() {
-  if (!aimOn) return;
-  const a = Math.atan2(aimY - m.rd(S.py), aimX - m.rd(S.px));
-  m.wr(S.aim_ext, 1);
-  m.wr(S.pdir, Math.round(a / (Math.PI / 8)) & 15);
-}
-cv.addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse' || e.buttons) setAim(e);
-});
-cv.addEventListener('pointerdown', e => {
-  setAim(e);
-  try { cv.setPointerCapture?.(e.pointerId); } catch {}
-  if (e.pointerType === 'mouse' && e.button === 0) held.add('SPACE');
-});
-cv.addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) held.delete('SPACE'); });
-cv.addEventListener('pointercancel', () => held.delete('SPACE'));
-cv.addEventListener('contextmenu', e => e.preventDefault());
-
-// --- teclado: WASD (o flechas) mover, espacio disparar
-const keyMap = { w:'Q', q:'Q', ArrowUp:'Q', s:'A', ArrowDown:'A', a:'O', ArrowLeft:'O',
-                 o:'O', d:'P', ArrowRight:'P', p:'P', ' ':'SPACE', e:'E',
-                 '1':'1', '2':'2', '3':'3', '4':'4', '5':'5', Enter:'ENTER' };
-addEventListener('keydown', e => {
-  const k = keyMap[e.key] || (e.key.length === 1 ? keyMap[e.key.toLowerCase()] : null);
-  if (k) { held.add(k); e.preventDefault(); }
-});
-addEventListener('keyup', e => {
-  const k = keyMap[e.key] || (e.key.length === 1 ? keyMap[e.key.toLowerCase()] : null);
-  if (k) held.delete(k);
-});
-addEventListener('blur', () => held.clear());
-
-// --- botones tactiles (pointer events: sirven raton y dedo)
+// ---------------------------------------------------------------- entrada
+// botones que mandan teclas al Spectrum (E, FUEGO, armas, granadas)
 for (const b of document.querySelectorAll('button[data-k]')) {
   const k = b.dataset.k;
   const press = (e) => { e.preventDefault(); held.add(k); b.classList.add('down'); try { b.setPointerCapture?.(e.pointerId); } catch {} };
-  const rel = (e) => { held.delete(k); b.classList.remove('down'); };
+  const rel = () => { held.delete(k); b.classList.remove('down'); };
   b.addEventListener('pointerdown', press);
-  b.addEventListener('pointerup', rel);
-  b.addEventListener('pointercancel', rel);
-  b.addEventListener('pointerleave', rel);
+  b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
+// botones de movimiento (mueven en JS)
+for (const b of document.querySelectorAll('button[data-mv]')) {
+  const k = b.dataset.mv;
+  const press = (e) => { e.preventDefault(); mv[k] = true; b.classList.add('down'); try { b.setPointerCapture?.(e.pointerId); } catch {} };
+  const rel = () => { mv[k] = false; b.classList.remove('down'); };
+  b.addEventListener('pointerdown', press);
+  b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('pointerleave', rel);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+// teclado: WASD / flechas
+const KEYMV = { w:'f', s:'b', a:'l', d:'r', ArrowUp:'f', ArrowDown:'b' };
+const KEYFIRE = { ' ': 'SPACE', e: 'E', '1': '1', '2': '2', '3': '3', '4': '4', '5': '5', Enter: 'ENTER' };
+addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYMV[k]) { mv[KEYMV[k]] = true; e.preventDefault(); }
+  else if (k === 'q') { mv.f = true; e.preventDefault(); }
+  else if (k === 'ArrowLeft') { turnK = -1; e.preventDefault(); }
+  else if (k === 'ArrowRight') { turnK = 1; e.preventDefault(); }
+  else if (KEYFIRE[k]) { held.add(KEYFIRE[k]); e.preventDefault(); }
+});
+addEventListener('keyup', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (KEYMV[k]) mv[KEYMV[k]] = false;
+  else if (k === 'q') mv.f = false;
+  else if (k === 'ArrowLeft' && turnK < 0) turnK = 0;
+  else if (k === 'ArrowRight' && turnK > 0) turnK = 0;
+  else if (KEYFIRE[k]) held.delete(KEYFIRE[k]);
+});
+addEventListener('blur', () => { held.clear(); mv.f = mv.b = mv.l = mv.r = false; turnK = 0; });
 
-// --- pantalla completa
+// raton: pointer lock -> girar y disparar con clic; sin lock, arrastrar gira
+let locked = false, drag = null;
+cv.addEventListener('click', () => {
+  if (!locked && cv.requestPointerLock) cv.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; });
+document.addEventListener('mousemove', e => { if (locked) ang += e.movementX * 0.0024; });
+cv.addEventListener('mousedown', e => { if (locked && e.button === 0) { held.add('SPACE'); e.preventDefault(); } });
+addEventListener('mouseup', e => { if (e.button === 0) held.delete('SPACE'); });
+
+cv.addEventListener('pointerdown', e => {
+  if (locked || e.pointerType === 'mouse') return;
+  drag = { id: e.pointerId, x: e.clientX };
+  try { cv.setPointerCapture?.(e.pointerId); } catch {}
+});
+cv.addEventListener('pointermove', e => {
+  if (locked || !drag || e.pointerId !== drag.id) return;
+  ang += (e.clientX - drag.x) * 0.009; drag.x = e.clientX;
+});
+const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
 document.getElementById('fs').addEventListener('click', () => {
-  const el = document.documentElement;
-  if (document.fullscreenElement) document.exitFullscreen?.();
-  else el.requestFullscreen?.().catch(() => {});
+  if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {});
 });
 
-// diagnostico para pruebas
-window.__dust = { m, held, draw, applyAim };
+window.__dust = { m, held, mv, render, applyAim, movePlayer, get ang() { return ang; }, set ang(v) { ang = v; } };
 </script>
 </body>
 </html>
