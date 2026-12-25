@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000">
+<title>DUST 128 · Counter-Strike para ZX Spectrum</title>
+<style>
+  :root { --ink:#e8e8ea; --dim:#8d8d99; --panel:#17171d; --line:#2c2c38; --hi:#ffd23f;
+    --btn: 52px; }
+  @supports (height: 1dvh) { :root { --btn: clamp(48px, 9.4dvh, 96px); } }
+  @supports not (height: 1dvh) { :root { --btn: clamp(48px, 9.4vh, 96px); } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:#0a0a0f; color:var(--ink);
+    font: 14px/1.3 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { display:flex; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #shell { width:100%; max-width:520px; display:flex; flex-direction:column; gap:8px;
+    min-height:100vh; min-height:100dvh; justify-content:space-between;
+    padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  h1 { font-size:14px; margin:0; letter-spacing:.04em; font-weight:700; white-space:nowrap; }
+  h1 small { color:var(--dim); font-weight:400; letter-spacing:0; }
+  #fs { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px;
+    padding:6px 10px; font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
+  #wrap { background:#000; border:1px solid var(--line); border-radius:10px; overflow:hidden; line-height:0;
+    display:flex; justify-content:center; }
+  canvas { display:block; width: min(100%, calc(46vh * 4 / 3)); width: min(100%, calc(46dvh * 4 / 3));
+    height:auto; aspect-ratio: 4 / 3; image-rendering: pixelated; image-rendering: crisp-edges; background:#000; }
+  #ctrl { display:flex; flex-direction:column; gap:8px; }
+  #pad { display:flex; gap:10px; align-items:stretch; }
+  .dpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr);
+    gap:6px; flex:1 1 55%; }
+  .dpad button:nth-child(1) { grid-area:1/2; }   /* arriba  Q */
+  .dpad button:nth-child(2) { grid-area:2/1; }   /* izq     O */
+  .dpad button:nth-child(3) { grid-area:2/3; }   /* der     P */
+  .dpad button:nth-child(4) { grid-area:3/2; }   /* abajo   A */
+  .mid { grid-area:2/2; }
+  .right { display:flex; flex-direction:column; gap:6px; flex:1 1 45%; }
+  .right .row2 { display:flex; gap:6px; }
+  .right .row2 button { flex:1; }
+  button.key { background:var(--panel); color:var(--ink); border:1px solid var(--line);
+    border-radius:10px; font:inherit; font-weight:600; cursor:pointer; padding:0;
+    min-height:var(--btn); touch-action:none; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:2px; transition: background .05s, border-color .05s; }
+  button.key small { color:var(--dim); font-weight:400; font-size:11px; }
+  button.key.down { background:#3a3140; border-color:var(--hi); }
+  button.fire { flex:1; min-height:var(--btn); background:#2a1a1a; }
+  button.fire.down { background:#5a2f2f; border-color:var(--hi); }
+  #row { display:flex; gap:6px; }
+  #row button { flex:1; min-height: calc(var(--btn) * 0.82); }
+  p { margin:0; color:var(--dim); font-size:12px; text-align:center; }
+  @media (max-height: 620px) { p { display:none; } button.key { min-height:44px; } }
+  @media (orientation: landscape) and (max-height: 520px) {
+    header { display:none; }
+    #shell { flex-direction:row; align-items:center; justify-content:center; max-width:900px; gap:10px; }
+    #wrap { flex:0 0 auto; }
+    canvas { width: min(100%, calc(82vh * 4 / 3)); }
+    #ctrl { flex:1 1 auto; max-width:430px; }
+  }
+  @media (max-height: 460px) {
+    h1 small, #fs { display:none; }
+    button.key { min-height:38px; font-size:13px; }
+    button.key small { display:none; }
+    .dpad { gap:4px; } #row button { min-height:36px; }
+    #shell { gap:5px; }
+  }
+</style>
+</head>
+<body>
+<div id="shell">
+  <header>
+    <h1>DUST 128 <small>· ZX Spectrum 128</small></h1>
+    <button id="fs" type="button">Pantalla completa</button>
+  </header>
+  <div id="wrap"><canvas id="scr" width="256" height="192"></canvas></div>
+  <div id="ctrl">
+  <div id="pad">
+    <div class="dpad">
+      <button class="key" data-k="Q" aria-label="arriba">▲</button>
+      <button class="key" data-k="O" aria-label="izquierda">◀</button>
+      <button class="key" data-k="P" aria-label="derecha">▶</button>
+      <button class="key" data-k="A" aria-label="abajo">▼</button>
+      <button class="key mid" data-k="E" aria-label="plantar">E<small>plantar</small></button>
+    </div>
+    <div class="right">
+      <button class="key fire" data-k="SPACE" aria-label="disparar">FUEGO</button>
+      <div class="row2">
+        <button class="key" data-k="1">AK</button>
+        <button class="key" data-k="2">DGL</button>
+      </div>
+    </div>
+  </div>
+  <div id="row">
+    <button class="key" data-k="3">HUMO</button>
+    <button class="key" data-k="4">FLASH</button>
+    <button class="key" data-k="5">FRAG</button>
+  </div>
+  <p>Teclado: Q A O P mover · ESPACIO disparar · E plantar · 1/2 arma · 3/4/5 granada</p>
+  </div>
+</div>
+<script src="img.js"></script>
+<script type="module">
+import { M } from './z80.mjs';
+
+// --- filas de teclado del Spectrum (bit a 0 = pulsada)
+const KMAP = { Q:[2,0], A:[1,0], O:[5,1], P:[5,0], SPACE:[7,0], E:[2,2],
+               '1':[3,0], '2':[3,1], '3':[3,2], '4':[3,3], '5':[3,4], ENTER:[6,0] };
+
+const held = new Set();        // teclas pulsadas (codigo de KMAP)
+
+// --- maquina: cargar la imagen (0x8000) en la memoria del Spectrum
+const m = new M();
+const img = Uint8Array.from(atob(window.IMG), c => c.charCodeAt(0));
+for (let i = 0; i < img.length; i++) m.wr(0x8000 + i, img[i]);
+m.pc = 0x8000; m.sp = 0xF800;
+
+m.keys = (r) => {
+  let v = 0xff;
+  for (const k of held) {
+    const def = KMAP[k];
+    if (def && def[0] === r) v &= ~(1 << def[1]);
+  }
+  return v;
+};
+
+// --- render: memoria de pantalla 256x192 modo bitmap ZX (attrs 0x5800)
+const cv = document.getElementById('scr');
+const ctx = cv.getContext('2d', { alpha: false });
+const frame = ctx.createImageData(256, 192);
+const px = frame.data;
+const PAL = new Uint8Array(512);   // 2 niveles (normal/brillante) x 16 colores x rgb
+function initPal() {
+  const ch = [[0,0,0],[0,0,205],[205,0,0],[205,0,205],[0,205,0],[0,205,205],[205,205,0],[205,205,205]];
+  for (let br = 0; br < 2; br++) for (let c = 0; c < 8; c++) for (let k = 0; k < 3; k++) {
+    const base = ch[c][k] ? 205 : 0;
+    PAL[(br * 16 + c) * 3 + k] = base ? (br ? 255 : 205) : 0;
+  }
+}
+initPal();
+function draw() {
+  const s = m.banks[5];
+  for (let y = 0; y < 192; y++) {
+    const rowBase = ((y & 0xC0) << 5) | ((y & 7) << 8) | ((y & 0x38) << 2);
+    const attrRow = 6144 + (y >> 3) * 32;
+    for (let x = 0; x < 256; x++) {
+      const at = s[attrRow + (x >> 3)];
+      const bit = (s[rowBase | (x >> 3)] >> (7 - (x & 7))) & 1;
+      const col = bit ? (at & 7) : (at >> 3) & 7;
+      const br = (at & 64) ? 1 : 0;
+      const pi = (br * 16 + col) * 3;
+      const o = (y * 256 + x) * 4;
+      px[o] = PAL[pi]; px[o+1] = PAL[pi+1]; px[o+2] = PAL[pi+2]; px[o+3] = 255;
+    }
+  }
+  ctx.putImageData(frame, 0, 0);
+}
+
+// --- bucle: 3.5 MHz emulados, presupuesto por frame real
+let last = performance.now(), budget = 0, ticks = 0, frames = 0;
+function loop(now) {
+  const dt = Math.min(80, now - last); last = now;
+  budget += dt / 1000 * 3500000;
+  const t0 = m.t;
+  const limit = t0 + 500000;              // tope de recuperacion por frame
+  while (m.t < t0 + budget && m.t < limit) m.step();
+  budget -= (m.t - t0);
+  if (budget > 250000) budget = 250000;
+  draw();
+  frames++;
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// --- teclado
+const keyMap = { q:'Q', a:'A', o:'O', p:'P', ' ':'SPACE', e:'E', '1':'1', '2':'2', '3':'3', '4':'4', '5':'5', Enter:'ENTER' };
+addEventListener('keydown', e => {
+  const k = keyMap[e.key] || (e.key.length === 1 ? keyMap[e.key.toLowerCase()] : null);
+  if (k) { held.add(k); e.preventDefault(); }
+});
+addEventListener('keyup', e => {
+  const k = keyMap[e.key] || (e.key.length === 1 ? keyMap[e.key.toLowerCase()] : null);
+  if (k) held.delete(k);
+});
+addEventListener('blur', () => held.clear());
+
+// --- botones tactiles (pointer events: sirven raton y dedo)
+for (const b of document.querySelectorAll('button[data-k]')) {
+  const k = b.dataset.k;
+  const press = (e) => { e.preventDefault(); held.add(k); b.classList.add('down'); try { b.setPointerCapture?.(e.pointerId); } catch {} };
+  const rel = (e) => { held.delete(k); b.classList.remove('down'); };
+  b.addEventListener('pointerdown', press);
+  b.addEventListener('pointerup', rel);
+  b.addEventListener('pointercancel', rel);
+  b.addEventListener('pointerleave', rel);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// --- pantalla completa
+document.getElementById('fs').addEventListener('click', () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else el.requestFullscreen?.().catch(() => {});
+});
+
+// diagnostico para pruebas
+window.__dust = { m, held, draw };
+</script>
+</body>
+</html>
