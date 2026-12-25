@@ -1,31 +1,25 @@
-# DUST 128 — Counter-Strike para ZX Spectrum 128K
+# DUST 128 — visor en primera persona (Dust2) 
 
 **Jugar ya, desde el móvil o el navegador: <https://ntizar.github.io/dust-128/>**
-(manda la imagen `docs/img.js`, los mandos táctiles y un emulador Z80 en JS — `docs/z80.mjs`.)
 
-Shooter cenital (2D vista desde arriba) escrito en **Z80 / ensamblador** para **ZX Spectrum 128K**.
-Inspirado en el mapa **Dust2** de Counter-Strike: mapa 32×21 celdas, zona **A** con marcas del site,
-pasillos, cajas, puertas, HUMO, FLASH y FRAG, **AK-47** y **Desert Eagle**, escudo y casco, y la
-**bomba**: plantar en A, defender 50 s y aguantar a **3 policías** que vuelven a por ti y van
-aprendiendo (suben de nivel cada vez que te matan o se les mata).
+Juego web en **primera persona** (raycaster en JS, 256×192, estilo retro) sobre el mapa **Dust2** de
+32×21 celdas: te plantas en el centro del mapa, **giras la vista 360°** y **disparas a los policías
+que asoman** por pasillos, esquinas y la zona A. 60 segundos por ronda: cuerpo 100 puntos, headshot
+150, se lleva la cuenta de tiros, aciertos, precisión y se guarda el récord.
 
-## Versión web / móvil (`docs/`) — vista en primera persona
+- Render: paredes de ladrillo y hormigón texturizadas (DDA por columna), **suelo con textura**
+  (floor casting), cielo con degradado, sprites *billboard* de los policías con sombreado por
+  distancia, arma en primera persona con retroceso y fogonazo, mira en cruz y marca de impacto.
+- Apuntado en **ángulo horizontal y vertical** (pitch): la mira se pone en el cuerpo o en la cabeza.
+- Si un policía aparece fuera de tu vista, un **triángulo rojo** en el borde indica hacia dónde girar.
+- Sonido sintetizado con WebAudio (disparo, impacto, headshot, recarga). Sin dependencias, sin
+  assets externos: la página se basta sola.
+- Controles: **arrastra** (o mueve el ratón) para girar, **FUEGO** para disparar (en PC, clic con
+  pointer lock; también SPACE), **RECARGAR** / R (cargador de 30, recarga automática al vaciarse).
 
-`docs/index.html` carga la ROM en un emulador Z80 en JS (`docs/z80.mjs`, imagen en `docs/img.js`),
-y **pinta una vista en primera persona** (raycaster tipo Doom/Wolfenstein: 256x168, 256 rayos DDA
-contra el mapa de 32x21 celdas, paredes con ladrillo y sombreado por distancia, billboards para los
-policías y la bomba, arma y mira superpuestas, HUD en HTML).
-
-El Z80 sigue llevando todo el juego —IA de los policías, disparo, daño, granadas, bomba, rondas—
-pero en la web se le parchean las rutinas de dibujo 2D (`erase_*/draw_*/smk_all/attr_*` → `ret`) y
-la espera de frame baja a 1/4: así el tick va a ~28 Hz reales en vez de 8. El movimiento del jugador
-lo mueve la página leyendo/escribiendo `px/py` del Spectrum (misma colisión de caja ±3 px que
-`blocked`), y la puntería se escribe en `pdir` con `aim_ext=1`.
-
-Controles: en PC **WASD** mueve, el **ratón** gira (pointer lock, clic en la pantalla) y el **clic
-izquierdo** dispara; E planta, 1/2 arma, 3/4/5 granada, flechas ←→ también giran. En móvil: la
-cruz mueve/estrafea, **arrastrar sobre la pantalla gira**, FUEGO dispara, E planta, botones de armas
-y granadas. GitHub Pages sirve la carpeta `/docs`.
+`docs/zx.html` es la versión anterior: la ROM de ZX Spectrum 128K (mapa cenital) corriendo dentro de
+un emulador Z80 en JS con una vista 3D superpuesta. Se queda como recuerdo; el juego de la portada
+ya no usa el emulador.
 
 ## Arrancar en un Spectrum de verdad
 

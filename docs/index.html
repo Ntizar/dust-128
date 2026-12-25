@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000">
+<title>DUST 128 · visor en primera persona</title>
+<style>
+  :root { --ink:#e8e8ea; --dim:#8d8d99; --panel:#17171d; --line:#2c2c38; --hi:#ffd23f; --btn: 54px; }
+  @supports (height: 1dvh) { :root { --btn: clamp(48px, 8.6dvh, 86px); } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; background:#0a0a0f; color:var(--ink);
+    font: 14px/1.3 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { display:flex; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none; }
+  #shell { width:100%; max-width:560px; display:flex; flex-direction:column; gap:10px;
+    min-height:100vh; min-height:100dvh; justify-content:center;
+    padding: calc(6px + env(safe-area-inset-top)) 8px calc(6px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  h1 { font-size:14px; margin:0; letter-spacing:.04em; font-weight:700; white-space:nowrap; }
+  h1 small { color:var(--dim); font-weight:400; letter-spacing:0; }
+  #fs { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:8px;
+    padding:6px 10px; font:inherit; font-size:12px; cursor:pointer; white-space:nowrap; }
+  #wrap { position:relative; background:#000; border:1px solid var(--line); border-radius:10px;
+    overflow:hidden; line-height:0; display:flex; justify-content:center; }
+  canvas { display:block; width: min(100%, calc(52vh * 4 / 3)); width: min(100%, calc(58dvh * 4 / 3));
+    height:auto; aspect-ratio: 4 / 3; image-rendering: pixelated; image-rendering: crisp-edges;
+    background:#000; cursor: crosshair; }
+  #hud { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:center; align-items:center;
+    font-size:13px; color:var(--dim); padding:1px 4px; min-height:20px; }
+  #hud b { color:var(--ink); font-variant-numeric: tabular-nums; font-size:15px; }
+  #hud .hot b { color:var(--hi); }
+  #ctrl { display:flex; gap:8px; align-items:stretch; }
+  button.key { background:var(--panel); color:var(--ink); border:1px solid var(--line);
+    border-radius:12px; font:inherit; font-weight:700; cursor:pointer; padding:0;
+    min-height:var(--btn); touch-action:none; display:flex; align-items:center; justify-content:center;
+    transition: background .05s, border-color .05s; letter-spacing:.04em; }
+  button.key.down { background:#3a3140; border-color:var(--hi); }
+  #fire { flex:2.2; background:#3a1c1c; font-size:18px; }
+  #fire.down { background:#6a2c2c; border-color:var(--hi); }
+  #rld { flex:1; font-size:13px; color:var(--dim); }
+  p { margin:0; color:var(--dim); font-size:12px; text-align:center; }
+  /* capa de menu / fin */
+  #ov { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:8px; background:rgba(6,6,10,.72); text-align:center; padding:12px;
+    line-height:1.35; }
+  #ov.hide { display:none; }
+  #ov h2 { margin:0; font-size:22px; letter-spacing:.06em; }
+  #ov .sub { color:var(--dim); font-size:13px; max-width:300px; }
+  #ov button { background:var(--hi); color:#15130a; border:0; border-radius:10px; padding:12px 26px;
+    font:inherit; font-weight:800; font-size:16px; letter-spacing:.06em; cursor:pointer; }
+  #ov table { border-collapse:collapse; font-size:14px; }
+  #ov td { padding:2px 8px; color:var(--dim); }
+  #ov td:last-child { color:var(--ink); font-weight:700; text-align:right; }
+  @media (max-height: 640px) { p { display:none; } }
+</style>
+</head>
+<body>
+<div id="shell">
+  <header>
+    <h1>DUST 128 <small>· visor en primera persona</small></h1>
+    <button id="fs" type="button">Pantalla completa</button>
+  </header>
+
+  <div id="wrap">
+    <canvas id="scr" width="256" height="192"></canvas>
+    <div id="ov">
+      <h2>DUST 128</h2>
+      <div class="sub">Gira la vista y dispara a los policías que asoman. Los headshots valen más. 60 segundos.</div>
+      <button id="play" type="button">JUGAR</button>
+      <div class="sub" id="best"></div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <span>PUNTOS <b id="h-puntos">0</b></span>
+    <span id="w-tiempo">TIEMPO <b id="h-tiempo">60</b></span>
+    <span>PRECISIÓN <b id="h-precis">—</b></span>
+    <span>BALAS <b id="h-balas">30</b></span>
+  </div>
+
+  <div id="ctrl">
+    <button class="key" id="rld" type="button">RECARGAR</button>
+    <button class="key" id="fire" type="button">FUEGO</button>
+  </div>
+
+  <p>arrastra la pantalla para girar · FUEGO para disparar · PC: ratón + clic, R recarga</p>
+</div>
+
+<script>
+'use strict';
+// ============================================================ constantes
+const W = 256, H = 192, HOR = H >> 1, FOV = 0.66, PROJ = H;
+const TEX = 32, TEXM = TEX - 1;
+const RGB = (r, g, b) => (255 << 24) | (b << 16) | (g << 8) | r;
+
+const cv = document.getElementById('scr');
+const ctx = cv.getContext('2d', { alpha: false });
+const imgd = ctx.createImageData(W, H);
+const buf = new Uint32Array(imgd.data.buffer);
+const zbuf = new Float32Array(W);
+
+// ============================================================ mapa (32x21, 1 celda = 1 unidad)
+// '#' ladrillo   'c' hormigon   '.' suelo   'a' zona A   'd' suelo metalico
+const MAPROWS = [
+  "##############dd################",
+  "#..cc.....#...cc...............#",
+  "#..cc.....#...cc...............#",
+  "#.........#.....cc..aaaa..cc...#",
+  "#.........#.....cc..aaaa..cc...#",
+  "#.........d.........aaaa.......#",
+  "#.........d....................d",
+  "#.........#.....cc..aaaa..cc...#",
+  "#.........#.....cc..aaaa..cc...#",
+  "#.........#.........aaaa.......d",
+  "#.....cc..#....................#",
+  "#.........#....................#",
+  "#.........#...cc...............#",
+  "#.........#...cc...........cc..#",
+  "#.........#................cc..#",
+  "#.........#.........cc.........#",
+  "#.........#.........cc.........#",
+  "#.........#.cc.................#",
+  "#.........#....................#",
+  "##############dd################",
+  "################################",
+];
+const MW = 32, MH = 21;
+const map = new Uint8Array(MW * MH);
+const CH2T = { '.': 0, '#': 1, 'c': 2, 'a': 3, 'd': 4 };
+for (let r = 0; r < MH; r++) for (let c = 0; c < MW; c++) map[r * MW + c] = CH2T[MAPROWS[r][c]] ?? 1;
+const SOLID = [0, 1, 1, 0, 0];
+const solid = (c, r) => c < 0 || r < 0 || c >= MW || r >= MH || SOLID[map[r * MW + c]] !== 0;
+
+// ============================================================ texturas 32x32
+const hash = (x, y) => (((x * 73856093) ^ (y * 19349663)) >>> 8) & 255;
+const noise = (x, y, a) => (hash(x, y) % (2 * a + 1)) - a;
+function mkTex(f) {
+  const t = new Uint8Array(TEX * TEX * 3);
+  for (let y = 0; y < TEX; y++) for (let x = 0; x < TEX; x++) {
+    const c = f(x, y), i = (y * TEX + x) * 3;
+    t[i] = c[0]; t[i + 1] = c[1]; t[i + 2] = c[2];
+  }
+  return t;
+}
+const T_BRICK = mkTex((x, y) => {         // ladrillo / arenisca
+  const row = y >> 3, bx = (x + (row & 1) * 8) & 15, by = y & 7;
+  if (by === 0 || bx === 0) return [116, 94, 66];
+  const n = noise(x, y, 9);
+  return [198 + n, 168 + n, 120 + n];
+});
+const T_CONC = mkTex((x, y) => {          // hormigon / bloque
+  const n = noise(x, y, 7);
+  const e = (x === 0 || y === 0 || (x & 15) === 0 || (y & 15) === 0) ? -20 : 0;
+  const v = 126 + n + e;
+  return [v, v + 2, v + 9];
+});
+const F_SAND = mkTex((x, y) => {
+  const n = noise(x, y, 8);
+  const g = (x === 0 || y === 0) ? -18 : 0;
+  return [172 + n + g, 148 + n + g, 104 + n + g];
+});
+const F_SITE = mkTex((x, y) => {
+  const n = noise(x, y, 6);
+  if (x === 0 || y === 0) return [150, 52, 38];          // marco rojizo de la zona
+  if (x === 1 || y === 1 || x === TEX - 1 || y === TEX - 1) return [188, 176, 150];
+  const j = (x === 16 || y === 16) ? -14 : 0;
+  return [206 + n + j, 194 + n + j, 164 + n + j];
+});
+const F_DARK = mkTex((x, y) => {
+  const n = noise(x, y, 5);
+  const p = (y % 8 === 0) ? -24 : 0;
+  return [96 + n + p, 88 + n + p, 78 + n + p];
+});
+const WALLTEX = [F_SAND, T_BRICK, T_CONC, F_SAND, F_DARK];   // por tile (0..4) para paredes
+const FLOORTEX = [F_SAND, F_SAND, F_SAND, F_SITE, F_DARK];
+const CEIL = [0, 0, 0, 0, 0];
+
+// cielo (gradiente atardecer)
+const skyCol = new Uint32Array(HOR);
+for (let y = 0; y < HOR; y++) {
+  const t = y / HOR;
+  skyCol[y] = RGB(18 + 46 * t | 0, 26 + 52 * t | 0, 48 + 74 * t | 0);
+}
+
+// ============================================================ sprite del policia (16 x 28)
+const SPR = [
+  "....HHHHHHHH....",
+  "...HHHHHHHHHH...",
+  "...HHhhHHHHHH...",
+  "...HHSSSSSSHH...",
+  "...HSSSSSSSSH...",
+  "...HSEESSSSSH...",
+  "...HSSSSSSSSH...",
+  "....SSSSSSSS....",
+  ".....SSSSSS.....",
+  "....WWWWWWWW....",
+  "...VVVVVVVVVV...",
+  "..VVVVVVVVVVVV..",
+  "..VVVVVMMVVVVV..",
+  "..VVVVVMMVVVVV..",
+  "..VVVVVVVVVVVV..",
+  "..VVVVVVVVVVVV..",
+  "...VVVVVVVVVV...",
+  "...PPPPPPPPPP...",
+  "...PPPPPPPPPP...",
+  "...PPP....PPP...",
+  "...PPP....PPP...",
+  "...PPP....PPP...",
+  "...PPP....PPP...",
+  "...PPP....PPP...",
+  "...PPP....PPP...",
+  "...PPP....PPP...",
+  "..BBBB....BBBB..",
+  "..BBBB....BBBB..",
+];
+const SPRW = 16, SPRH = 28, SPRHEAD = 9;    // filas 0..8 = cabeza/cuello
+const PAL = {
+  H: [56, 72, 44], h: [90, 110, 66], S: [212, 168, 126], E: [26, 22, 18],
+  W: [176, 44, 36], V: [40, 54, 72], M: [52, 52, 60], P: [44, 46, 58],
+  B: [20, 20, 24],
+};
+// precalcula el color por (char, banda de distancia)
+const BANDS = 5;
+const SPRC = {};
+for (const k in PAL) {
+  SPRC[k] = [];
+  for (let b = 0; b < BANDS; b++) {
+    const s = 1 - b * 0.16;
+    SPRC[k].push([PAL[k][0] * s | 0, PAL[k][1] * s | 0, PAL[k][2] * s | 0]);
+  }
+}
+
+// ============================================================ camara / jugador
+const PX = 21.5, PY = 10.5;                // celda (21,10): ve 360 grados alrededor
+let ang = 0;
+let pitch = 0;              // desplazamiento del horizonte en px (+ = mirar arriba)
+
+// celdas con linea de vision desde el jugador (sitios donde asoman los policias)
+const SPOTS = [];
+(function () {
+  const los = (c1, r1) => {
+    const dx = c1 + 0.5 - PX, dy = r1 + 0.5 - PY, d = Math.hypot(dx, dy);
+    const n = Math.ceil(d * 8);
+    for (let i = 1; i < n; i++) {
+      const t = i / n, c = Math.floor(PX + dx * t), r = Math.floor(PY + dy * t);
+      if (solid(c, r)) return false;
+    }
+    return true;
+  };
+  for (let r = 1; r < MH - 1; r++) for (let c = 1; c < MW - 1; c++) {
+    if (solid(c, r)) continue;
+    const d = Math.hypot(c + 0.5 - PX, r + 0.5 - PY);
+    if (d < 2.2 || d > 13) continue;
+    if (!los(c, r)) continue;
+    // 3 puntos por celda con algo de dispersion
+    for (let k = 0; k < 3; k++) {
+      SPOTS.push({
+        x: c + 0.5 + (Math.random() - 0.5) * 0.5,
+        y: r + 0.5 + (Math.random() - 0.5) * 0.5,
+        d, cell: r * MW + c,
+      });
+    }
+  }
+})();
+
+// ============================================================ estado
+const G = {
+  mode: 'menu', score: 0, shots: 0, hits: 0, heads: 0, escapes: 0,
+  time: 60, targets: [], nextAt: 0, lastShot: 0, flashUntil: 0, hitMarkUntil: 0,
+  ammo: 30, reloadUntil: 0, holding: false, kickUntil: 0, lastSpot: -1,
+  best: +(localStorage.getItem('dust128.best') || 0),
+};
+
+function project(wx, wy, dirX, dirY, planeX, planeY) {
+  const dx = wx - PX, dy = wy - PY;
+  const invDet = 1 / (planeX * dirY - dirX * planeY);
+  const tx = invDet * (dirY * dx - dirX * dy);
+  const ty = invDet * (-planeY * dx + planeX * dy);
+  if (ty <= 0.08) return null;
+  return { depth: ty, sx: (W / 2) * (1 + tx / ty) };
+}
+
+// ============================================================ render
+function render(now) {
+  const dirX = Math.cos(ang), dirY = Math.sin(ang);
+  const planeX = -dirY * FOV, planeY = dirX * FOV;
+  const HOR2 = HOR + pitch;
+
+  // cielo
+  const skyEnd = Math.min(H, Math.max(0, Math.ceil(HOR2)));
+  for (let y = 0; y < skyEnd; y++) buf.fill(skyCol[Math.min(HOR - 1, y)], y * W, y * W + W);
+
+  // suelo (floor casting con textura)
+  const rdx0 = dirX - planeX, rdy0 = dirY - planeY;
+  const rdx1 = dirX + planeX, rdy1 = dirY + planeY;
+  const dSX = (rdx1 - rdx0) / W, dSY = (rdy1 - rdy0) / W;
+  for (let y = Math.max(0, Math.floor(HOR2) + 1); y < H; y++) {
+    const p = y - HOR2;
+    const rd = (0.5 * PROJ) / p;
+    const k = 1 / (1 + rd * 0.075);
+    let fx = PX + rd * rdx0, fy = PY + rd * rdy0;
+    const rowOff = y * W;
+    for (let x = 0; x < W; x++) {
+      const cx = Math.floor(fx), cy = Math.floor(fy);
+      const tile = (cx < 0 || cy < 0 || cx >= MW || cy >= MH) ? 0 : map[cy * MW + cx];
+      const tex = FLOORTEX[tile];
+      const tx = ((fx - cx) * TEX) & TEXM, ty = ((fy - cy) * TEX) & TEXM;
+      const i = (ty * TEX + tx) * 3;
+      buf[rowOff + x] = RGB(tex[i] * k | 0, tex[i + 1] * k | 0, tex[i + 2] * k | 0);
+      fx += dSX; fy += dSY;
+    }
+  }
+
+  // paredes (DDA)
+  for (let x = 0; x < W; x++) {
+    const camX = (2 * x) / W - 1;
+    const rdx = dirX + planeX * camX, rdy = dirY + planeY * camX;
+    let mapX = Math.floor(PX), mapY = Math.floor(PY);
+    const ddx = Math.abs(1 / rdx), ddy = Math.abs(1 / rdy);
+    let stepX, stepY, sdx, sdy;
+    if (rdx < 0) { stepX = -1; sdx = (PX - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - PX) * ddx; }
+    if (rdy < 0) { stepY = -1; sdy = (PY - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - PY) * ddy; }
+    let side = 0, tile = 1;
+    for (let g = 0; g < 64; g++) {
+      if (sdx < sdy) { sdx += ddx; mapX += stepX; side = 0; } else { sdy += ddy; mapY += stepY; side = 1; }
+      if (solid(mapX, mapY)) { tile = (mapX < 0 || mapY < 0 || mapX >= MW || mapY >= MH) ? 1 : map[mapY * MW + mapX]; break; }
+    }
+    const dist = Math.max(0.03, side === 0 ? sdx - ddx : sdy - ddy);
+    zbuf[x] = dist;
+    const lineH = PROJ / dist;
+    const top = HOR2 - lineH / 2;
+    const y0 = Math.max(0, Math.ceil(top)), y1 = Math.min(H - 1, Math.floor(top + lineH));
+    if (y1 < y0) continue;
+    const tex = WALLTEX[tile] || T_BRICK;
+    let wallX = side === 0 ? PY + dist * rdy : PX + dist * rdx;
+    wallX -= Math.floor(wallX);
+    let tx = (wallX * TEX) | 0;
+    if (side === 0 && rdx > 0) tx = TEXM - tx;
+    if (side === 1 && rdy < 0) tx = TEXM - tx;
+    const k = (1 / (1 + dist * 0.085)) * (side === 1 ? 0.78 : 1);
+    const step = TEX / lineH;
+    let texPos = (y0 - top) * step;
+    for (let y = y0; y <= y1; y++) {
+      const ty = texPos & TEXM;
+      texPos += step;
+      const i = (ty * TEX + tx) * 3;
+      buf[y * W + x] = RGB(tex[i] * k | 0, tex[i + 1] * k | 0, tex[i + 2] * k | 0);
+    }
+  }
+
+  // policias (billboards)
+  for (const t of G.targets) {
+    const p = project(t.x, t.y, dirX, dirY, planeX, planeY);
+    if (!p) continue;
+    const h = (0.90 * PROJ) / p.depth, w = h * (SPRW / SPRH);
+    const ybot = HOR2 + (0.5 * PROJ) / p.depth;
+    const top = ybot - h;
+    const x0 = Math.max(0, Math.floor(p.sx - w / 2)), x1 = Math.min(W - 1, Math.ceil(p.sx + w / 2));
+    const y0 = Math.max(0, Math.floor(top)), y1 = Math.min(H - 1, Math.floor(ybot));
+    if (x1 < x0 || y1 < y0) continue;
+    const band = Math.min(BANDS - 1, Math.max(0, (p.depth * 0.42) | 0));
+    for (let x = x0; x <= x1; x++) {
+      if (zbuf[x] < p.depth) continue;
+      const sc = Math.min(SPRW - 1, Math.max(0, ((x - (p.sx - w / 2)) / w * SPRW) | 0));
+      for (let y = y0; y <= y1; y++) {
+        const sr = Math.min(SPRH - 1, Math.max(0, ((y - top) / h * SPRH) | 0));
+        const ch = SPR[sr][sc];
+        if (ch === '.') continue;
+        const c = SPRC[ch][band];
+        buf[y * W + x] = RGB(c[0], c[1], c[2]);
+      }
+    }
+  }
+
+  ctx.putImageData(imgd, 0, 0);
+
+  // ---- capas sobre el canvas: arma, mira, fogonazo
+  const kick = now < G.kickUntil ? 3 : 0;
+  ctx.fillStyle = '#23232a';
+  ctx.fillRect(W - 96, H - 22 + kick, 24, 10);            // culata
+  ctx.fillStyle = '#6b4a2a';
+  ctx.fillRect(W - 76, H - 21 + kick, 18, 9);             // madera
+  ctx.fillStyle = '#2c2c34';
+  ctx.fillRect(W - 60, H - 25 + kick, 48, 5);             // cañon
+  ctx.fillRect(W - 50, H - 19 + kick, 9, 13);             // cargador
+  ctx.fillRect(W - 28, H - 27 + kick, 5, 4);              // punto de mira
+  if (now < G.flashUntil) {
+    ctx.fillStyle = '#ffd24a';
+    ctx.beginPath();
+    ctx.moveTo(W - 16, H - 27 + kick); ctx.lineTo(W - 4, H - 34 + kick);
+    ctx.lineTo(W - 8, H - 25 + kick); ctx.lineTo(W + 2, H - 27 + kick);
+    ctx.lineTo(W - 10, H - 19 + kick); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,220,120,0.10)'; ctx.fillRect(0, 0, W, H);
+  }
+  // indicador rojo en el borde si hay un policia fuera de la vista
+  if (G.mode === 'play' && G.targets.length) {
+    let bestT = null, bestD = 1e9;
+    for (const t of G.targets) {
+      const dd = Math.hypot(t.x - PX, t.y - PY);
+      if (dd < bestD) { bestD = dd; bestT = t; }
+    }
+    const p = project(bestT.x, bestT.y, dirX, dirY, planeX, planeY);
+    if (!p || p.sx < 6 || p.sx > W - 6) {
+      const dx = bestT.x - PX, dy = bestT.y - PY;
+      const cross = dirX * dy - dirY * dx;                  // >0 = a la derecha
+      const blink = (Math.sin(now / 120) > -0.3);
+      if (blink) {
+        ctx.fillStyle = '#ff3b28';
+        const bx = cross > 0 ? W - 9 : 4, by2 = HOR;
+        ctx.beginPath();
+        if (cross > 0) { ctx.moveTo(bx + 6, by2); ctx.lineTo(bx, by2 - 7); ctx.lineTo(bx, by2 + 7); }
+        else { ctx.moveTo(bx, by2); ctx.lineTo(bx + 6, by2 - 7); ctx.lineTo(bx + 6, by2 + 7); }
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  // mira
+  const cx = W >> 1, cy = HOR;
+  ctx.fillStyle = now < G.hitMarkUntil ? '#ff5a3c' : 'rgba(255,255,255,0.9)';
+  ctx.fillRect(cx - 6, cy, 4, 1); ctx.fillRect(cx + 3, cy, 4, 1);
+  ctx.fillRect(cx, cy - 6, 1, 4); ctx.fillRect(cx, cy + 3, 1, 4);
+  if (now < G.hitMarkUntil) {                               // X de impacto
+    ctx.fillRect(cx - 4, cy - 4, 2, 2); ctx.fillRect(cx + 3, cy - 4, 2, 2);
+    ctx.fillRect(cx - 4, cy + 3, 2, 2); ctx.fillRect(cx + 3, cy + 3, 2, 2);
+  }
+}
+
+// ============================================================ sonido (WebAudio, sintetizado)
+let ac = null;
+function audio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+  return ac;
+}
+function sndShot() {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, n = (0.13 * a.sampleRate) | 0;
+  const b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  const s = a.createBufferSource(); s.buffer = b;
+  const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2000;
+  const g = a.createGain(); g.gain.value = 0.32;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
+  const o = a.createOscillator(); o.type = 'square';
+  o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.08);
+  const g2 = a.createGain(); g2.gain.setValueAtTime(0.22, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+  o.connect(g2); g2.connect(a.destination); o.start(t); o.stop(t + 0.12);
+}
+function sndPing(freq, dur = 0.12, vol = 0.22) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur);
+}
+function sndClick() {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+  o.type = 'square'; o.frequency.setValueAtTime(900, t);
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.06);
+}
+
+// ============================================================ reglas
+const dif = () => Math.max(0, (60 - G.time) / 60);        // 0 -> 1 a lo largo de la ronda
+
+function spawn(now) {
+  if (SPOTS.length === 0) return;
+  let i, tries = 0;
+  do { i = (Math.random() * SPOTS.length) | 0; } while (SPOTS[i].cell === G.lastSpot && ++tries < 12);
+  G.lastSpot = SPOTS[i].cell;
+  const s = SPOTS[i];
+  G.targets.push({ x: s.x, y: s.y, born: now, life: 2.7 - dif() * 1.5, alive: true });
+}
+
+function shoot(now) {
+  if (G.mode !== 'play') return;
+  if (now < G.reloadUntil) return;
+  if (now - G.lastShot < 112) return;
+  if (G.ammo <= 0) { startReload(now); return; }
+  G.lastShot = now; G.ammo--; G.shots++;
+  G.flashUntil = now + 55; G.kickUntil = now + 70;
+  sndShot();
+
+  // hitscan por la mira (centro de la pantalla)
+  const dirX = Math.cos(ang), dirY = Math.sin(ang);
+  const planeX = -dirY * FOV, planeY = dirX * FOV;
+  const cx = W >> 1, cy = HOR;
+  let hit = null;
+  for (const t of G.targets) {
+    if (!t.alive) continue;
+    const p = project(t.x, t.y, dirX, dirY, planeX, planeY);
+    if (!p) continue;
+    if (p.depth > zbuf[cx] + 0.25) continue;               // pared por delante
+    const h = (0.90 * PROJ) / p.depth, w = h * (SPRW / SPRH);
+    const ybot = HOR + pitch + (0.5 * PROJ) / p.depth, top = ybot - h;
+    if (cx < p.sx - w / 2 || cx > p.sx + w / 2) continue;
+    if (cy < top || cy > ybot) continue;
+    hit = { t, head: cy < top + h * (SPRHEAD / SPRH) };
+    break;
+  }
+  if (hit) {
+    hit.t.alive = false;
+    G.hits++; G.hitMarkUntil = now + 120;
+    if (hit.head) { G.heads++; G.score += 150; sndPing(1400, 0.10, 0.24); sndPing(2100, 0.09, 0.16); }
+    else { G.score += 100; sndPing(900, 0.11, 0.2); }
+  }
+  if (G.ammo === 0) startReload(now);
+}
+
+function startReload(now) {
+  if (G.reloadUntil > now) return;
+  G.reloadUntil = now + 1300;
+  sndClick();
+}
+function endReload() {
+  G.ammo = 30; G.reloadUntil = 0;
+}
+
+function startGame() {
+  const now = performance.now();
+  G.mode = 'play'; G.score = 0; G.shots = 0; G.hits = 0; G.heads = 0; G.escapes = 0;
+  G.time = 60; G.targets = []; G.nextAt = now + 500; G.lastShot = 0;
+  G.ammo = 30; G.reloadUntil = 0; G.holding = false; G.lastSpot = -1;
+  G.hitMarkUntil = 0; G.flashUntil = 0; G.kickUntil = 0;
+  ang = 0; pitch = 0;
+  document.getElementById('ov').classList.add('hide');
+  audio();
+}
+
+function endGame() {
+  G.mode = 'over'; G.targets = []; G.holding = false;
+  if (G.score > G.best) { G.best = G.score; localStorage.setItem('dust128.best', String(G.best)); }
+  const acc = G.shots ? Math.round(100 * G.hits / G.shots) : 0;
+  const ov = document.getElementById('ov');
+  ov.innerHTML = `<h2>FIN</h2>
+    <table>
+      <tr><td>Puntos</td><td>${G.score}</td></tr>
+      <tr><td>Tiros</td><td>${G.shots}</td></tr>
+      <tr><td>Aciertos</td><td>${G.hits} (${acc}%)</td></tr>
+      <tr><td>Headshots</td><td>${G.heads}</td></tr>
+      <tr><td>Se escaparon</td><td>${G.escapes}</td></tr>
+      <tr><td>Récord</td><td>${G.best}</td></tr>
+    </table>
+    <button id="play" type="button">OTRA VEZ</button>`;
+  ov.classList.remove('hide');
+  ov.querySelector('#play').addEventListener('click', startGame);
+}
+
+// ============================================================ bucle
+let lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+
+  if (G.mode === 'play') {
+    G.time -= dt;
+    if (G.time <= 0) { G.time = 0; endGame(); }
+    if (G.reloadUntil && now >= G.reloadUntil) endReload();
+    if (G.holding) shoot(now);
+    // caducidad de objetivos
+    for (const t of G.targets) if (t.alive && now - t.born > t.life * 1000) { t.alive = false; G.escapes++; }
+    G.targets = G.targets.filter(t => t.alive);
+    // aparicion
+    const maxT = G.time < 42 ? 2 : 1;
+    if (G.targets.length < maxT && now >= G.nextAt) {
+      spawn(now);
+      G.nextAt = now + (260 + Math.random() * 520) * (1 - dif() * 0.55);
+    }
+  } else if (G.mode === 'menu') {
+    if (G.targets.length === 0) { /* de fondo, mirando al mapa */ }
+  }
+
+  render(now);
+  updHud(now);
+}
+
+let hudCache = '';
+function updHud(now) {
+  const acc = G.shots ? Math.round(100 * G.hits / G.shots) : 0;
+  const balas = G.reloadUntil > now ? '···' : G.ammo;
+  const t = Math.ceil(G.time);
+  const s = `${G.score}|${t}|${acc}|${balas}`;
+  if (s === hudCache) return;
+  hudCache = s;
+  document.getElementById('h-puntos').textContent = G.score;
+  document.getElementById('h-tiempo').textContent = t;
+  document.getElementById('h-precis').textContent = G.shots ? acc + '%' : '—';
+  document.getElementById('h-balas').textContent = balas;
+  document.getElementById('w-tiempo').className = t <= 10 ? 'hot' : '';
+}
+
+// ============================================================ entrada
+const ov = document.getElementById('ov');
+document.getElementById('play').addEventListener('click', startGame);
+document.getElementById('best').textContent = G.best ? 'Récord: ' + G.best : '';
+
+// FUEGO / RECARGAR
+const fireBtn = document.getElementById('fire');
+const down = (e) => { e.preventDefault(); G.holding = true; fireBtn.classList.add('down'); shoot(performance.now()); try { fireBtn.setPointerCapture?.(e.pointerId); } catch {} };
+const up = () => { G.holding = false; fireBtn.classList.remove('down'); };
+fireBtn.addEventListener('pointerdown', down);
+fireBtn.addEventListener('pointerup', up); fireBtn.addEventListener('pointercancel', up);
+fireBtn.addEventListener('pointerleave', up);
+fireBtn.addEventListener('contextmenu', e => e.preventDefault());
+document.getElementById('rld').addEventListener('click', () => startReload(performance.now()));
+
+// arrastrar para girar (tactil y raton sin lock)
+let drag = null, locked = false;
+cv.addEventListener('pointerdown', e => {
+  if (locked) return;
+  if (e.pointerType === 'mouse' && cv.requestPointerLock && !G.dragMouse) { cv.requestPointerLock(); G.dragMouse = true; }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { cv.setPointerCapture?.(e.pointerId); } catch {}
+});
+cv.addEventListener('pointermove', e => {
+  if (locked || !drag || e.pointerId !== drag.id) return;
+  ang += (e.clientX - drag.x) * 0.011;
+  pitch = Math.max(-46, Math.min(46, pitch - (e.clientY - drag.y) * 0.9));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (!locked) G.dragMouse = false; });
+document.addEventListener('mousemove', e => { if (locked) { ang += e.movementX * 0.0023; pitch = Math.max(-46, Math.min(46, pitch - e.movementY * 0.6)); } });
+cv.addEventListener('mousedown', e => { if (locked && e.button === 0) { G.holding = true; shoot(performance.now()); } });
+window.addEventListener('mouseup', e => { if (locked && e.button === 0) G.holding = false; });
+
+// teclado
+addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'ArrowLeft' || k === 'a') G.turn = -1;
+  else if (k === 'ArrowRight' || k === 'd') G.turn = 1;
+  else if (k === ' ') { G.holding = true; shoot(performance.now()); e.preventDefault(); }
+  else if (k === 'r') startReload(performance.now());
+  else if (k === 'Enter' && G.mode !== 'play') startGame();
+});
+addEventListener('keyup', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if ((k === 'ArrowLeft' || k === 'a') && G.turn < 0) G.turn = 0;
+  else if ((k === 'ArrowRight' || k === 'd') && G.turn > 0) G.turn = 0;
+  else if (k === ' ') G.holding = false;
+});
+addEventListener('blur', () => { G.holding = false; G.turn = 0; });
+// giro con teclas (integrado en el bucle)
+setInterval(() => { if (G.turn) ang += G.turn * 0.045; }, 16);
+
+// pantalla completa
+document.getElementById('fs').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {});
+});
+
+// expuesto para pruebas
+window.__dust = { G, get ang() { return ang; }, set ang(v) { ang = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, shoot, startGame, endGame, spawn, SPOTS, map, solid, project };
+
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
