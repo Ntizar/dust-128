@@ -128,29 +128,20 @@ play_frame:
         jp end_round
 
 do_turn:
-        ld a,(turncd)
-        or a
-        jr z,dt_turn
-        dec a
-        ld (turncd),a
-        jr dt_pitch
-dt_turn:
         ld a,(kturn)
         or a
         jr z,dt_pitch
         cp 1
         jr z,dt_left
         ld a,(dir)
-        inc a
+        add a,2
         and 127
         jr dt_st
 dt_left:
         ld a,(dir)
-        dec a
+        sub 2
         and 127
 dt_st:  ld (dir),a
-        ld a,1
-        ld (turncd),a
 dt_pitch:
         ld a,(kpitch)
         or a
