@@ -52,7 +52,7 @@
 </div>
 <script src="fpimg.js?v=1"></script>
 <script type="module">
-import { M } from './z80.mjs?v=fps1';
+import { M } from './z80.mjs?v=fps2';
 
 const m = new M();
 const img = Uint8Array.from(atob(window.FPIMG), c => c.charCodeAt(0));
@@ -121,6 +121,31 @@ function pintar() {
   ctx.putImageData(frame, 0, 0);
 }
 
+// ---------------------------------------------------------------- sonido AY (canal A) por WebAudio
+let AC = null, osc = null, gan = null;
+function audioInit() {
+  if (AC) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  try { AC = new Ctx(); } catch (e) { AC = null; return; }
+  osc = AC.createOscillator(); osc.type = 'square'; osc.frequency.value = 440;
+  gan = AC.createGain(); gan.gain.value = 0;
+  osc.connect(gan); gan.connect(AC.destination); osc.start();
+}
+['keydown', 'pointerdown', 'touchstart'].forEach(e => addEventListener(e, () => {
+  audioInit(); if (AC && AC.state === 'suspended') AC.resume();
+}, { passive: true }));
+function sonido() {
+  if (!AC) return;
+  const v = m.ay[8] & 15;
+  if (v) {
+    const p = ((m.ay[0] | (m.ay[1] << 8)) || 1);
+    const f = Math.min(8000, Math.max(60, 1773400 / (16 * p)));
+    osc.frequency.setTargetAtTime(f, AC.currentTime, 0.001);
+    gan.gain.setTargetAtTime((v / 15) * 0.05, AC.currentTime, 0.002);
+  } else gan.gain.setTargetAtTime(0, AC.currentTime, 0.002);
+}
+
 // ---------------------------------------------------------------- bucle: 3,5 MHz reales
 let last = performance.now();
 const CPU = 3500000 / 1000;          // T por ms
@@ -130,8 +155,14 @@ function raf(now) {
   let guard = 0;
   while (m.t < objetivo && guard++ < 400000) m.step();
   pintar();
+  sonido();
+  window.__frames = (window.__frames | 0) + 1;
   requestAnimationFrame(raf);
 }
+
+// estado de solo lectura para pruebas automaticas
+window.FPSTATE = () => { const y = window.FPSYM; return { state: m.rd(y.state), dir: m.rd(y.dir), score: m.rw(y.score),
+  kills: m.rd(y.kills), timef: m.rw(y.timef), t: m.t, shown: window.__frames | 0 }; };
 
 // arranque
 m.step();

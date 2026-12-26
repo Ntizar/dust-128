@@ -33,6 +33,16 @@ START:  di
         ld a,4
         ld (tx_col),a
         call precalc
+        ld hl,isr
+        ld (0xBEFF),hl
+        ld a,0xBE
+        ld i,a
+        im 2
+        ei
+        ld hl,(tickw)
+        ld de,3
+        add hl,de
+        ld (nextt),hl
         call clrscr
         ld hl,0
         ld (score),hl
@@ -60,19 +70,35 @@ mn_over:
 mn_w:   call wait_frame
         jr MAIN
 
+; espera a la siguiente marca absoluta: 3 ticks de 50 Hz por fotograma (16,7 fps)
 wait_frame:
-        push bc
-        push de
-        ld b,1
-wf1:    ld de,6700
-wf2:    dec de
-        ld a,d
-        or e
-        jr nz,wf2
-        djnz wf1
-        pop de
-        pop bc
+        ld hl,(tickw)
+        ld de,(nextt)
+        or a
+        sbc hl,de
+        jr c,wf1
+        ld hl,(nextt)
+        ld de,3
+        add hl,de
+        ld (nextt),hl
         ret
+wf1:    jr wait_frame
+
+; rutina de interrupcion (IM 2): cuenta ticks de 50 Hz (palabra de 16 bits)
+isr:    push af
+        push hl
+        ld hl,tickw
+        inc (hl)
+        jr nz,isr_e
+        inc hl
+        inc (hl)
+isr_e:  pop hl
+        pop af
+        ei
+        reti
+
+tickw:  dw 0
+nextt:  dw 3
 
 ; ============================================================ teclado
 readkeys:
@@ -255,7 +281,7 @@ ut_spawn:
         srl a
         srl a
         srl a
-        add a,2
+        add a,3
         cp 5
         jr c,ut_mx
         ld a,4
@@ -265,7 +291,7 @@ ut_mx:  ld b,a
         ret nc
         call rnd
         ld a,h
-        and 7
+        and 3
         cp 2
         ret nc
         call spawn_one
@@ -348,12 +374,12 @@ so_tok: ld hl,(sptr)
         ld c,a
         ld a,(force_t)
         cp 3
-        jr z,so_el1
+        jr z,so_el0            ; la estrella siempre a la altura de la mira
         ld a,c
         and 7
         cp 3
         jr c,so_el1
-        xor a
+so_el0: xor a
         jr so_elset
 so_el1: ld a,1
 so_elset:
@@ -367,14 +393,15 @@ so_elset:
         cp 3
         jr z,so_prize_life
         ld a,(kills)
-        add a,a
-        add a,a
         ld b,a
-        ld a,137
+        add a,a
+        add a,b
+        ld b,a
+        ld a,150
         sub b
-        cp 80
+        cp 96
         jr nc,so_life
-        ld a,80
+        ld a,96
         jr so_life
 so_prize_life:
         ld a,225
@@ -645,6 +672,7 @@ cr_hit: ld (pxin),hl
         ld b,a
         ld a,MAXSTEP
         sub b
+        inc a                  ; el impacto está en el paso (steps_used+1)
         ld l,a
         ld h,0
         add hl,hl
@@ -841,7 +869,7 @@ fc_do:
         ld a,(cink)
         add a,0x08
         ld (wattr),a
-        call fc_part
+        call fc_part2
 fc_no_top:
         ; ---- 3) muros completos
         ld a,(cbot)
@@ -957,6 +985,29 @@ fcb1:   ld a,e
         inc d
 fcb2:   djnz fcb0
         ret
+
+; bloque parcial de ARRIBA: (8-b) filas de cielo (0) y luego b filas de muro (0xFF)
+fc_part2:
+        ld a,b
+        ld (fc_n),a
+        ld a,8
+        sub b
+        ld b,a
+        or a
+        jr z,fp2_w
+        xor a
+fp2_c:  ld (hl),a
+        inc h
+        djnz fp2_c
+fp2_w:  ld a,(fc_n)
+        ld b,a
+        or a
+        jr z,fp_e
+        ld a,0xFF
+fp2_a:  ld (hl),a
+        inc h
+        djnz fp2_a
+        jr fp_e
 
 fc_part: ld a,b
         ld (fc_n),a

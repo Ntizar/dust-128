@@ -3,7 +3,7 @@ import fs from 'fs';import zlib from 'zlib';
 const T0=[4,10,7,6,4,4,7,4,4,11,7,6,4,4,7,4,8,10,7,6,4,4,7,4,12,11,7,6,4,4,7,4,7,10,16,6,4,4,7,4,7,11,16,6,4,4,7,4,7,10,13,6,11,11,10,4,7,11,13,6,4,4,7,4];
 export class M{
  constructor(){this.banks=Array.from({length:8},()=>new Uint8Array(16384));this.p7=0;this.rom=new Uint8Array(16384);
-  this.a=0;this.f=0;this.r=new Uint8Array(8);this.sp=0;this.pc=0x8000;this.iff=0;this.i=0;this.t=0;this.halted=0;this.ay=new Uint8Array(16);this.ayr=0;this.alt=[0,0,0,0,0,0,0,0];this.keys=()=>0xff;this.ayw=null}
+  this.a=0;this.f=0;this.r=new Uint8Array(8);this.sp=0;this.pc=0x8000;this.iff=0;this.i=0;this.t=0;this.halted=0;this.ay=new Uint8Array(16);this.ayr=0;this.alt=[0,0,0,0,0,0,0,0];this.keys=()=>0xff;this.ayw=null;this.nextInt=69888}
  bank(a){return a<0x4000?this.rom:a<0x8000?this.banks[5]:a<0xC000?this.banks[2]:this.banks[this.p7&7]}
  // esperas por memoria compartida con la ULA (128K: bancos impares, lineas 63-254)
  con(a){if((a>=0x4000&&a<0x8000)||(a>=0xC000&&this.p7&1)){const l=this.t/228|0;if(l>=63&&l<255){const c=this.t%228;if(c<128)this.t+=[6,5,4,3,2,1,0,0][c&7]}}}
@@ -29,7 +29,7 @@ export class M{
   else{r=o==4?a&v:o==5?a^v:a|v;this.a=r;this.f=this.sz(r)|this.par(r)|(o==4?16:0)}}
  out(p,v){if((p&0x8002)==0){if(!(this.p7&32))this.p7=v}else if((p&0xC002)==0xC000)this.ayr=v&15;else if((p&0xC002)==0x8000){this.ay[this.ayr]=v}}
  int(){if(!this.iff)return;this.halted=0;this.iff=0;this.push(this.pc);this.pc=this.rw(this.i<<8|255);this.t+=19}
- step(){
+ step0(){
   if(this.halted){this.t+=4;return}
   const o=this.n(),x=o>>6,y=o>>3&7,z=o&7;
   if(x==1){if(o==118){this.halted=1;this.t+=4;return}this.s(y,this.g(z));this.t+=(y==6||z==6)?7:4;return}
@@ -79,6 +79,7 @@ export class M{
   if(o==0xC3){this.pc=this.nn();this.t+=10}else if(o==0xD3){this.out(this.a<<8|this.n(),this.a);this.t+=11}else if(o==0xDB){this.a=this.port(this.a<<8|this.n());this.t+=11}
   else if(o==0xEB){const d=this.de;this.de=this.hl;this.hl=d;this.t+=4}else if(o==0xF3){this.iff=0;this.t+=4}else if(o==0xFB){this.iff=1;this.t+=4}else if(o==0xE3){const v=this.rw(this.sp);this.ww(this.sp,this.hl);this.hl=v;this.t+=19}else throw Error('op '+o.toString(16)+' @'+this.pc.toString(16))}
  port(p){let v=0xff;if(!(p&1))for(let r=0;r<8;r++)if(!(p>>8&1<<r))v&=this.keys(r);return v}
+ step(){this.step0();if(this.t>=this.nextInt){while(this.nextInt<=this.t)this.nextInt+=69888;this.int()}}
 }
 // el titulo espera una tecla: las pruebas se lo saltan, salvo load(true)
 export function load(titulo){const m=new M(),b=new URL('../build/',import.meta.url);

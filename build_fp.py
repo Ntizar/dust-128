@@ -45,8 +45,8 @@ MW, MH = 32, 21
 CH2T = {'.': 0, '#': 1, 'c': 2, 'a': 3, 'd': 4}
 SOLID = [0, 1, 1, 0, 0]
 PX, PY = 21.5, 10.5
-FOV = 0.66
-PROJ = 176                      # px que ocupa una pared de 1 celda a distancia 1
+FOV = 1.0
+PROJ = 128                      # px que ocupa una pared de 1 celda a distancia 1 (FOV 90 grados)
 NDIR = 128
 NSPOT = 64
 
@@ -242,6 +242,12 @@ def main():
         (web / 'fpimg.js').write_text('window.FPIMG="' + base64.b64encode(bytes(img)).decode() + '";\n'
                                       + 'window.FPSYM=' + json.dumps(sym) + ';\n')
         print('docs/fpimg.js escrito')
+        # copia web del emulador (sin dependencias de Node), generada para no divergir
+        z = (ROOT / 'tools' / 'z80.mjs').read_text()
+        i0 = z.index('const T0=')
+        i1 = z.index('// el titulo espera una tecla')
+        (web / 'z80.mjs').write_text('// Z80 + memoria 128K (copia generada desde tools/z80.mjs sin Node)\n' + z[i0:i1].rstrip() + '\n')
+        print('docs/z80.mjs escrito')
 
 
 if __name__ == '__main__':

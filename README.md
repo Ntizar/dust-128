@@ -39,17 +39,23 @@ que asoman** por pasillos, esquinas y la zona A. 60 segundos por ronda: cuerpo 1
 mismo visor en primera persona, pero sin JavaScript que dibuje la escena — la pinta el Spectrum.
 
 - **Raycaster de 32 columnas** (8 px cada una), 128 direcciones, horizonte con *pitch*.
-- **Paredes planas por color** (ladrillo rojo, hormigón blanco), **cielo azul** y **suelo arena**
+- **Campo de visión de 90°** (32 columnas × 2,8°) y **paredes planas por color** (ladrillo rojo,
+  hormigón blanco), **cielo azul** y **suelo arena**
   por atributos, sin texturas: cada bloque de 8×8 es un byte de tinta y otro de papel.
 - **Tabla de rayos precalculada al arrancar** (128 direcciones × 32 columnas = 4 KB de distancias +
   4 KB de tintas): el jugador no se mueve, así que la marcha de rayos con bisección se hace una vez
-  (~8 s con «CALCULANDO MAPA...») y cada fotograma solo lee la tabla. Da **~15 fps** en el Z80
-  (215 000 T por fotograma, 16 Hz nominales).
+  (~8 s con «CALCULANDO MAPA...») y cada fotograma solo lee la tabla. El ritmo lo marca la
+  **interrupción del 50 Hz** (IM 2 en 0xBEFF): el juego espera 3 ticks por fotograma, así que va a
+  **16,7 fps constantes** (209 664 T) tanto girando como quieto, y el reloj de ronda son segundos
+  de verdad.
 - **Policías en silueta** 16×24: sprite blanco sobre bloque negro (muro), azul (cielo) o arena
   (suelo), con **z-buffer** por columna y **cuatro alturas** (suelo o subido a caja).
 - **Reglas**: 100 puntos por policía (250 el dorado), **combo** cada acierto seguido (hasta x2),
-  **premio** estrella cada 5 muertes (+500 y +10 s), 60 s de ronda, récord en pantalla final.
-- **Sonido**: pitidos del chip **AY** por puerto 0xFFFD/0xBFFD (disparo, acierto, premio).
+  **premio** estrella cada 5 muertes (+500 y +10 s), que sale a la altura de la mira. 60 s de ronda,
+  récord en pantalla final. Hasta **4 policías vivos** a la vez (3 al principio), que aguantan
+  **9,4 s** y bajan hasta 6 s según subes muertes.
+- **Sonido**: pitidos del chip **AY** por puerto 0xFFFD/0xBFFD (disparo, acierto, premio). En el
+  navegador suenan de verdad: el visor sintetiza el canal A con WebAudio.
 - **Controles**: `O`/`P` girar, `Q`/`A` mirar arriba/abajo, `SPACE` disparar.
 - Ficheros: `src/fp.asm` (motor: teclado, objetivos, raycaster, relleno) + `src/fp2.asm` (sprites,
   textos, HUD, juego) + `build_fp.py` (genera fuente, mapa, tabla de alturas, sprites y ensambla).

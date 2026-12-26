@@ -129,31 +129,18 @@ os_dok:
         or a
         sbc hl,de
         ld (t_lat),hl
-os_ab:  ; lat*3 > dep*2 -> fuera
-        ld hl,(t_lat)
-        add hl,hl
-        ld de,(t_lat)
-        add hl,de
-        ld (t_tmp),hl
+os_ab:  ; |lat| > dep -> fuera (FOV de 90 grados)
         ld hl,(t_dep)
-        add hl,hl
-        ld de,(t_tmp)
+        ld de,(t_lat)
         or a
         sbc hl,de
         jp c,os_far
-        ; q = lat*24/dep
-        ld hl,(t_lat)
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld (t_tmp),hl          ; *8
+        ; q = lat*16/dep
         ld hl,(t_lat)
         add hl,hl
         add hl,hl
         add hl,hl
         add hl,hl              ; *16
-        ld de,(t_tmp)
-        add hl,de              ; *24
         ld de,(t_dep)
         call divsm
         cp 17
@@ -694,23 +681,27 @@ s_calc: db "CALCULANDO MAPA",0
 s_sp:   db "                                ",0
 
 draw_title:
-        ld a,0x07
+        ld a,0x06
         ld (tx_attr),a
         ld a,2
         ld (tx_row),a
-        ld a,6
+        ld a,10
         ld (tx_col),a
         ld hl,s_t1
         call prstr
+        ld a,0x05
+        ld (tx_attr),a
         ld a,5
         ld (tx_row),a
-        ld a,4
+        ld a,8
         ld (tx_col),a
         ld hl,s_t2
         call prstr
+        ld a,0x07
+        ld (tx_attr),a
         ld a,9
         ld (tx_row),a
-        ld a,8
+        ld a,11
         ld (tx_col),a
         ld hl,s_t3
         call prstr
@@ -726,12 +717,16 @@ draw_title:
         ld (tx_col),a
         ld hl,s_t5
         call prstr
+        ld a,0x04
+        ld (tx_attr),a
         ld a,17
         ld (tx_row),a
-        ld a,9
+        ld a,10
         ld (tx_col),a
         ld hl,s_t6
         call prstr
+        ld a,0x05
+        ld (tx_attr),a
         ld a,21
         ld (tx_row),a
         ld a,5
@@ -895,7 +890,7 @@ er_nb:  ld a,2
         ld (tx_attr),a
         ld a,2
         ld (tx_row),a
-        ld a,9
+        ld a,10
         ld (tx_col),a
         ld hl,s_e1
         call prstr
@@ -905,7 +900,7 @@ er_nb:  ld a,2
         ld (tx_col),a
         ld hl,s_e2
         call prstr
-        ld a,16
+        ld a,19
         ld (tx_col),a
         ld hl,(score)
         call pr5
@@ -927,7 +922,7 @@ er_nb:  ld a,2
         ld (tx_col),a
         ld hl,s_e4
         call prstr
-        ld a,17
+        ld a,19
         ld (tx_col),a
         ld hl,(best)
         call pr5
